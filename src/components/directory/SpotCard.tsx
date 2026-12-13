@@ -237,7 +237,7 @@ export function SpotCard({
             rel="noopener noreferrer"
             className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#18181D] hover:bg-[#202027] border border-[#222227] text-xs font-medium text-[#F5F5F7] transition-colors"
           >
-            <span>Google Maps</span>
+            <span>Cómo llegar</span>
             <ExternalLink className="w-3.5 h-3.5 text-[#86868B]" strokeWidth={1.5} />
           </a>
 

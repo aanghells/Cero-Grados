@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AuthProvider } from '@/context/AuthContext';
 import { Navbar } from '@/components/layout/Navbar';
@@ -18,6 +18,8 @@ import {
   computeRankedLocations,
   locations as initialLocations,
 } from '@/data/locations';
+import { IS_BACKEND_CONFIGURED } from '@/lib/backend';
+import { fetchLocationsWithRealReviews } from '@/lib/spots-repository';
 import { SpotMetrics } from '@/types/granizado';
 
 const GranizadoCanvas = dynamic(
@@ -38,6 +40,17 @@ export default function HomePage() {
   const [preselectedSpotId, setPreselectedSpotId] = useState<
     string | undefined
   >(undefined);
+
+  // Hydrate directory with real PostgreSQL reviews when backend is configured
+  const refreshSpotsFromCloud = useCallback(async () => {
+    if (!IS_BACKEND_CONFIGURED) return;
+    const enriched = await fetchLocationsWithRealReviews();
+    setSpotsSource(enriched);
+  }, []);
+
+  useEffect(() => {
+    void refreshSpotsFromCloud();
+  }, [refreshSpotsFromCloud]);
 
   const rankedSpots = useMemo(
     () => computeRankedLocations(spotsSource),
@@ -60,6 +73,7 @@ export default function HomePage() {
     metrics: SpotMetrics;
     photoPreviewUrl: string;
   }) => {
+    // Immediate optimistic update for instant UX, followed by DynamoDB/S3 background re-sync
     setSpotsSource((prev) =>
       prev.map((loc) => {
         if (loc.id !== spotId) return loc;
@@ -138,6 +152,10 @@ export default function HomePage() {
         };
       })
     );
+
+    if (IS_BACKEND_CONFIGURED) {
+      void refreshSpotsFromCloud();
+    }
   };
 
   return (
@@ -174,6 +192,7 @@ export default function HomePage() {
           isOpen={isRateModalOpen}
           spots={rankedSpots}
           preselectedSpotId={preselectedSpotId}
+          onOpenLoginModal={() => setIsLoginModalOpen(true)}
           onRatingCreated={handleRatingCreated}
           onClose={() => setIsRateModalOpen(false)}
         />

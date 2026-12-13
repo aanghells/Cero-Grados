@@ -37,20 +37,22 @@ export function GranizadoCanvas() {
         isMobile: '(max-width: 767px)',
       },
       (context) => {
-        const { isLargeDesktop, isTablet } = context.conditions as {
+        const { isLargeDesktop, isTablet, isMobile } = context.conditions as {
           isLargeDesktop: boolean;
           isTablet: boolean;
           isMobile: boolean;
         };
 
-        // 1. Hero Pose: Lowered Y (-0.52 desktop / -0.82 mobile) & controlled scale so straw/dome never compete with Hero title/subtitle
+        gsap.set(wrapper, { autoAlpha: 1 });
+
+        // 1. Hero Pose
         const heroPose = isLargeDesktop
           ? { x: 0, y: -0.52, z: 0, rotX: 0.07, rotY: 0, rotZ: 0.02, scale: 0.86 }
           : isTablet
             ? { x: 0, y: -0.56, z: 0, rotX: 0.07, rotY: 0, rotZ: 0.02, scale: 0.78 }
             : { x: 0, y: -0.82, z: 0, rotX: 0.06, rotY: 0, rotZ: 0.02, scale: 0.6 };
 
-        // 2. Value Prop Pose (Cup on RIGHT, full silhouette inside frustum)
+        // 2. Value Prop Pose ("Cero Reseñas Falsas")
         const valuePose = isLargeDesktop
           ? {
               x: 1.22,
@@ -81,7 +83,7 @@ export function GranizadoCanvas() {
                 scale: 0.55,
               };
 
-        // 3. "La Ruta" Pose (Cup on LEFT: restrained zoom & safe X/Y so cup + straw are 100% visible without edge clipping)
+        // 3. "La Ruta" Pose
         const routePose = isLargeDesktop
           ? {
               x: -1.18,
@@ -128,6 +130,25 @@ export function GranizadoCanvas() {
           { ...valuePose, ease: 'power2.inOut', immediateRender: false }
         );
 
+        // On mobile (< 768px), dim 3D Canvas opacity to 0.35 across Sections 2 & 3 so crimson/cyan never competes with text
+        if (isMobile) {
+          gsap.fromTo(
+            wrapper,
+            { autoAlpha: 1 },
+            {
+              autoAlpha: 0.35,
+              ease: 'power2.out',
+              immediateRender: false,
+              scrollTrigger: {
+                trigger: '#scrolly-value',
+                start: 'top 88%',
+                end: 'top 36%',
+                scrub: 0.5,
+              },
+            }
+          );
+        }
+
         const tlToRoute = gsap.timeline({
           scrollTrigger: {
             trigger: '#scrolly-route',
@@ -151,15 +172,22 @@ export function GranizadoCanvas() {
             onUpdate: (self) => {
               const shouldRender = self.progress < 0.98;
               rigRef.current.active = shouldRender;
-              setIsVisible((prev) => (prev !== shouldRender ? shouldRender : prev));
+              setIsVisible((prev) =>
+                prev !== shouldRender ? shouldRender : prev
+              );
             },
           },
         });
 
-        tlFadeOut.to(wrapper, {
-          autoAlpha: 0,
-          ease: 'power2.out',
-        });
+        tlFadeOut.fromTo(
+          wrapper,
+          { autoAlpha: isMobile ? 0.35 : 1 },
+          {
+            autoAlpha: 0,
+            ease: 'power2.out',
+            immediateRender: false,
+          }
+        );
         tlFadeOut.to(
           rigRef.current,
           {
@@ -181,7 +209,7 @@ export function GranizadoCanvas() {
     <div
       ref={wrapperRef}
       aria-hidden="true"
-      className="fixed inset-0 pointer-events-none z-10 transition-opacity duration-300"
+      className="fixed inset-0 pointer-events-none z-0"
     >
       <Canvas
         dpr={[1, 1.5]}

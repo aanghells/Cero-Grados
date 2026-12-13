@@ -333,7 +333,7 @@ export default function GranizadosMap({
           {/* Mini-card Actions: Cómo llegar + Calificar este Grani */}
           <div className="mt-3.5 pt-3 border-t border-[#222227] grid grid-cols-2 gap-2">
             <a
-              href={selectedSpot.googleMapsUrl}
+              href={selectedSpot.directionsUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#18181D] hover:bg-[#222229] border border-[#222227] text-xs font-medium text-[#F5F5F7] transition-colors"

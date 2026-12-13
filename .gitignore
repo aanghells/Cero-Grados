@@ -23,9 +23,11 @@ yarn-error.log*
 .env*.local
 .env
 
-# vercel / amplify
+# vercel / amplify gen 2
 .vercel
 .amplify
+amplify_outputs*.json
+amplifyconfiguration*.json
 
 # typescript
 *.tsbuildinfo

@@ -18,9 +18,7 @@ export interface SuggestedNewSpotInput {
   address: string;
 }
 
-/**
- * Payload contract ready for Amplify Gen 2 Auth (Cognito) + Storage (S3) + Data (DynamoDB).
- */
+/** Payload for inserting a row in `public.reviews` (+ `public.spot_suggestions` if new). */
 export interface VerifiedRatingPayload {
   spotId: string | 'new-suggestion';
   spotName: string;
@@ -29,8 +27,12 @@ export interface VerifiedRatingPayload {
   suggestedSpot?: SuggestedNewSpotInput;
   metrics: SpotMetrics;
   comment: string;
+  /** Compressed WebP (≤80 KB) as a `data:` URL, stored in `reviews.photo_url`. */
+  photoDataUrl: string;
   compressedPhotoBlob: Blob;
   originalFileName: string;
-  cognitoUserSub: string;
+  /** Authenticated user id (maps to `user_id`). */
+  userId: string;
   userEmail: string;
+  authorName?: string;
 }

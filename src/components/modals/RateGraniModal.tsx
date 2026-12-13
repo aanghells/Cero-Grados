@@ -20,18 +20,18 @@ import {
   MUNICIPALITIES,
   RankedGraniLocation,
 } from '@/data/locations';
-import { submitVerifiedRating } from '@/lib/repositories/spots-repository';
+import { submitVerifiedRating } from '@/lib/spots-repository';
 import {
   CompressedPhotoResult,
   validateAndCompressPhoto,
 } from '@/lib/utils/image-compression';
 import { SpotMetrics, SpotMunicipality } from '@/types/granizado';
-import { GoogleMarkIcon } from './LoginModal';
 
 interface RateGraniModalProps {
   isOpen: boolean;
   spots: RankedGraniLocation[];
   preselectedSpotId?: string;
+  onOpenLoginModal: () => void;
   onRatingCreated?: (update: {
     spotId: string;
     category: GraniCategory;
@@ -123,16 +123,11 @@ export function RateGraniModal({
   isOpen,
   spots,
   preselectedSpotId,
+  onOpenLoginModal,
   onRatingCreated,
   onClose,
 }: RateGraniModalProps) {
-  const { user, signInWithGoogle, signInWithEmail, isLoading: authLoading } =
-    useAuth();
-
-  // Inline Auth state
-  const [quickEmail, setQuickEmail] = useState('');
-  const [quickPassword, setQuickPassword] = useState('');
-  const [showEmailFields, setShowEmailFields] = useState(false);
+  const { user } = useAuth();
 
   // Location picker state
   const [isPickerExpanded, setIsPickerExpanded] = useState(!preselectedSpotId);
@@ -175,17 +170,16 @@ export function RateGraniModal({
   );
 
   useEffect(() => {
+    if (!isOpen) return;
     if (preselectedSpotId) {
       setSpotId(preselectedSpotId);
       setIsSuggestingNew(false);
       setIsPickerExpanded(false);
     } else {
       setIsPickerExpanded(true);
-      if (!spotId && spots[0]) {
-        setSpotId(spots[0].id);
-      }
+      setSpotId((current) => current || spots[0]?.id || '');
     }
-  }, [preselectedSpotId, isOpen, spotId, spots]);
+  }, [preselectedSpotId, isOpen, spots]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -261,22 +255,6 @@ export function RateGraniModal({
     onClose();
   };
 
-  const handleInlineEmailAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-    if (!quickPassword || quickPassword.length < 6) {
-      setErrorMessage('Usa una contraseña de al menos 6 caracteres.');
-      return;
-    }
-    try {
-      await signInWithEmail(quickEmail, quickPassword);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : 'No se pudo iniciar sesión.'
-      );
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -327,10 +305,12 @@ export function RateGraniModal({
           : undefined,
         metrics,
         comment: comment.trim(),
+        photoDataUrl: compressedPhoto.dataUrl,
         compressedPhotoBlob: compressedPhoto.blob,
         originalFileName,
-        cognitoUserSub: user.sub,
+        userId: user.id,
         userEmail: user.email,
+        authorName: user.name,
       });
 
       if (result.ok) {
@@ -339,7 +319,7 @@ export function RateGraniModal({
             spotId: selectedSpot.id,
             category,
             metrics,
-            photoPreviewUrl: compressedPhoto.previewUrl,
+            photoPreviewUrl: compressedPhoto.dataUrl,
           });
         }
         setSubmittedSpotName(targetSpotName);
@@ -380,7 +360,7 @@ export function RateGraniModal({
           </button>
         </div>
 
-        {/* Auth Gate (1 step) */}
+        {/* Auth Gate: delegates to the single LoginModal (Gen 3 backend auth) */}
         {!user ? (
           <div className="py-6 space-y-4">
             <div>
@@ -394,63 +374,15 @@ export function RateGraniModal({
 
             <button
               type="button"
-              disabled={authLoading}
-              onClick={async () => {
-                setErrorMessage(null);
-                await signInWithGoogle();
+              onClick={() => {
+                onClose();
+                onOpenLoginModal();
               }}
-              className="w-full inline-flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl bg-[#F5F5F7] hover:bg-white disabled:opacity-50 text-[#050507] text-sm font-semibold tracking-tight transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#00D1FF] hover:bg-[#1AD6FF] text-[#050507] text-sm font-semibold tracking-tight transition-colors"
             >
-              <span className="p-1 rounded-full bg-[#050507]">
-                <GoogleMarkIcon />
-              </span>
-              <span>Continuar con Google</span>
+              <Mail className="w-4 h-4" strokeWidth={1.75} />
+              <span>Iniciar sesión o crear cuenta</span>
             </button>
-
-            {!showEmailFields ? (
-              <button
-                type="button"
-                onClick={() => setShowEmailFields(true)}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#18181D] hover:bg-[#202027] border border-[#222227] text-xs font-medium text-[#F5F5F7] transition-colors"
-              >
-                <Mail className="w-3.5 h-3.5 text-[#86868B]" strokeWidth={1.5} />
-                <span>Usar correo electrónico</span>
-              </button>
-            ) : (
-              <form
-                onSubmit={handleInlineEmailAuth}
-                className="space-y-2.5 pt-2 border-t border-[#222227]"
-              >
-                <input
-                  type="email"
-                  required
-                  value={quickEmail}
-                  onChange={(e) => setQuickEmail(e.target.value)}
-                  placeholder="tu@correo.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#050507] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
-                />
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={quickPassword}
-                  onChange={(e) => setQuickPassword(e.target.value)}
-                  placeholder="Contraseña"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#050507] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
-                />
-                <button
-                  type="submit"
-                  disabled={authLoading}
-                  className="w-full py-2.5 rounded-xl bg-[#00D1FF] text-[#050507] text-xs font-semibold"
-                >
-                  {authLoading ? 'Entrando...' : 'Entrar'}
-                </button>
-              </form>
-            )}
-
-            {errorMessage && (
-              <p className="text-xs text-[#FF2E5B]">{errorMessage}</p>
-            )}
           </div>
         ) : submittedSpotName ? (
           /* Clean Confirmation */

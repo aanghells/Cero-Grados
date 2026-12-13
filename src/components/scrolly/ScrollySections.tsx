@@ -92,16 +92,16 @@ export function ScrollySections({
   };
 
   return (
-    <div ref={containerRef} className="relative z-20 select-none">
+    <div ref={containerRef} className="relative z-10 select-none">
       {/* SECTION 1: HERO (CENTER) */}
       <section
         id="scrolly-hero"
         className="min-h-[100svh] w-full max-w-6xl mx-auto px-4 sm:px-6 pt-20 sm:pt-24 pb-10 flex flex-col justify-between items-center text-center"
       >
         <div className="mt-1 sm:mt-4 flex flex-col items-center max-w-4xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#111114]/90 backdrop-blur-sm border border-[#222227] mb-5">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0B0B0E]/85 backdrop-blur-md border border-[#222227] mb-5">
             <span className="w-1.5 h-1.5 rounded-full bg-[#00D1FF]" />
-            <span className="text-[11px] uppercase tracking-[0.18em] font-medium text-[#86868B]">
+            <span className="text-[11px] uppercase tracking-[0.18em] font-medium text-[#A8A8B0] md:text-[#86868B]">
               Valle de Aburrá · 100% Votos Reales desde Cero
             </span>
           </div>
@@ -124,7 +124,7 @@ export function ScrollySections({
           <button
             type="button"
             onClick={() => scrollToDirectory('all')}
-            className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#050507]/70 backdrop-blur-sm border border-[#222227]/70 text-xs font-medium text-[#86868B] hover:text-[#F5F5F7] transition-colors"
+            className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0B0B0E]/85 backdrop-blur-md border border-[#222227] text-xs font-medium text-[#A8A8B0] md:text-[#86868B] hover:text-[#F5F5F7] transition-colors"
           >
             <span>Desliza para descubrir o ir al ranking</span>
             <ArrowDown
@@ -138,26 +138,29 @@ export function ScrollySections({
       {/* SECTION 2: VALUE PROPOSITION (CUP ON RIGHT, TEXT ON LEFT) */}
       <section
         id="scrolly-value"
-        className="min-h-[100svh] w-full max-w-6xl mx-auto px-4 sm:px-6 pt-20 pb-64 md:py-20 flex items-start md:items-center"
+        className="min-h-[100svh] w-full max-w-6xl mx-auto px-4 sm:px-6 pt-20 pb-56 md:py-20 flex items-start md:items-center"
       >
         <div className="scrolly-reveal w-full md:w-[50%] lg:w-[46%] pointer-events-auto">
-          <div className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-[#00D1FF] mb-4">
-            <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
-            <span>Cero Reseñas Falsas</span>
+          {/* Subtle protective dark backdrop behind mobile typography */}
+          <div className="max-md:rounded-3xl max-md:bg-[#050507]/55 max-md:backdrop-blur-sm max-md:p-4 max-md:-mx-2">
+            <div className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-[#00D1FF] mb-4">
+              <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
+              <span>Cero Reseñas Falsas</span>
+            </div>
+
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight leading-[1.08] text-[#F5F5F7] drop-shadow-[0_2px_16px_rgba(5,5,7,0.95)]">
+              Cada voto verificado exige una foto 100% real.
+            </h2>
+
+            <p className="mt-4 text-sm sm:text-base text-[#A8A8B0] md:text-[#86868B] leading-relaxed max-w-md drop-shadow-[0_2px_12px_rgba(5,5,7,0.95)]">
+              Todos los locales arrancan exactamente en cero. Ningún negocio paga
+              por aparecer arriba: cada posición la construye la comunidad foto a
+              foto desde Caldas hasta Copacabana.
+            </p>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight leading-[1.08] text-[#F5F5F7] drop-shadow-[0_2px_14px_rgba(5,5,7,0.9)]">
-            Cada voto verificado exige una foto 100% real.
-          </h2>
-
-          <p className="mt-4 text-sm sm:text-base text-[#86868B] leading-relaxed max-w-md drop-shadow-[0_2px_10px_rgba(5,5,7,0.9)]">
-            Todos los locales arrancan exactamente en cero. Ningún negocio paga
-            por aparecer arriba: cada posición la construye la comunidad foto a
-            foto desde Caldas hasta Copacabana.
-          </p>
-
-          <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
-            <div className="p-4 rounded-2xl bg-[#111114]/92 backdrop-blur-sm border border-[#222227]">
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
+            <div className="p-4 rounded-2xl bg-[#0B0B0E]/85 backdrop-blur-md border border-[#222227]">
               <Camera
                 className="w-4 h-4 text-[#00D1FF] mb-2.5"
                 strokeWidth={1.5}
@@ -165,12 +168,12 @@ export function ScrollySections({
               <p className="text-xs font-semibold text-[#F5F5F7] tracking-tight">
                 Foto en Barra
               </p>
-              <p className="mt-1 text-xs text-[#86868B] leading-relaxed">
+              <p className="mt-1 text-xs text-[#A8A8B0] md:text-[#86868B] leading-relaxed">
                 Captura real del vaso para validar presentación y textura.
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#111114]/92 backdrop-blur-sm border border-[#222227]">
+            <div className="p-4 rounded-2xl bg-[#0B0B0E]/85 backdrop-blur-md border border-[#222227]">
               <SlidersHorizontal
                 className="w-4 h-4 text-[#FF2E5B] mb-2.5"
                 strokeWidth={1.5}
@@ -178,7 +181,7 @@ export function ScrollySections({
               <p className="text-xs font-semibold text-[#F5F5F7] tracking-tight">
                 5 Criterios Reales
               </p>
-              <p className="mt-1 text-xs text-[#86868B] leading-relaxed">
+              <p className="mt-1 text-xs text-[#A8A8B0] md:text-[#86868B] leading-relaxed">
                 Presentación, sabor, licor, precio y atención en cada categoría.
               </p>
             </div>
@@ -186,35 +189,37 @@ export function ScrollySections({
         </div>
       </section>
 
-      {/* SECTION 3: LA RUTA TOP 5 DIVIDIDA EN DULCE Y MICHELADO (CUP ON LEFT, CONTENT ON RIGHT) */}
+      {/* SECTION 3: LA RUTA TOP 5 DIVIDIDA EN DULCE Y MICHELADO */}
       <section
         id="scrolly-route"
-        className="min-h-[100svh] w-full max-w-6xl mx-auto px-4 sm:px-6 pt-20 pb-64 md:py-20 flex items-start md:items-center justify-end"
+        className="min-h-[100svh] w-full max-w-6xl mx-auto px-4 sm:px-6 pt-20 pb-56 md:py-20 flex items-start md:items-center justify-end"
       >
         <div className="scrolly-reveal w-full md:w-[54%] lg:w-[52%] md:ml-auto pointer-events-auto">
-          <div className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-[#00D1FF] mb-3.5">
-            <MapPin className="w-4 h-4" strokeWidth={1.5} />
-            <span>La Ruta del Valle de Aburrá</span>
+          <div className="max-md:rounded-3xl max-md:bg-[#050507]/55 max-md:backdrop-blur-sm max-md:p-4 max-md:-mx-2">
+            <div className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-[#00D1FF] mb-3.5">
+              <MapPin className="w-4 h-4" strokeWidth={1.5} />
+              <span>La Ruta del Valle de Aburrá</span>
+            </div>
+
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-semibold tracking-tight leading-[1.08] text-[#F5F5F7] drop-shadow-[0_2px_16px_rgba(5,5,7,0.95)]">
+              Top 1 al 5: Dulce &amp; Michelado
+            </h2>
+
+            <p className="mt-3 text-sm text-[#A8A8B0] md:text-[#86868B] leading-relaxed drop-shadow-[0_2px_12px_rgba(5,5,7,0.95)]">
+              {hasAnyVotes
+                ? 'Los cinco líderes actuales en cada categoría según los votos reales de la comunidad.'
+                : 'Dos podios independientes que arrancan en cero. Los primeros votos con foto abrirán cada Top 5.'}
+            </p>
           </div>
 
-          <h2 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-semibold tracking-tight leading-[1.08] text-[#F5F5F7] drop-shadow-[0_2px_14px_rgba(5,5,7,0.9)]">
-            Top 1 al 5: Dulce &amp; Michelado
-          </h2>
-
-          <p className="mt-3 text-sm text-[#86868B] leading-relaxed drop-shadow-[0_2px_10px_rgba(5,5,7,0.9)]">
-            {hasAnyVotes
-              ? 'Los cinco líderes actuales en cada categoría según los votos reales de la comunidad.'
-              : 'Dos podios independientes que arrancan en cero. Los primeros votos con foto abrirán cada Top 5.'}
-          </p>
-
-          {/* Split Podiums: Dulce vs Michelado */}
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* Split Podiums: Top 5 Dulce vs Top 5 Michelado */}
+          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {/* PODIO 1: TOP 5 DULCE */}
-            <div className="rounded-2xl bg-[#111114]/94 backdrop-blur-sm border border-[#222227] overflow-hidden flex flex-col">
+            <div className="rounded-2xl bg-[#0B0B0E]/85 backdrop-blur-md border border-[#222227] overflow-hidden flex flex-col">
               <button
                 type="button"
                 onClick={() => scrollToDirectory('dulce')}
-                className="w-full px-4 py-3 bg-[#16161B] border-b border-[#222227] flex items-center justify-between text-left hover:bg-[#1B1B22] transition-colors"
+                className="w-full px-4 py-3 bg-[#141419]/90 border-b border-[#222227] flex items-center justify-between text-left hover:bg-[#1B1B22] transition-colors"
               >
                 <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#F5F5F7] tracking-tight">
                   <Cherry
@@ -243,7 +248,7 @@ export function ScrollySections({
                           {winner.name}
                         </span>
                       ) : (
-                        <span className="text-[#86868B]/80 truncate">
+                        <span className="text-[#A8A8B0] md:text-[#86868B] truncate">
                           Disponible
                         </span>
                       )}
@@ -253,7 +258,7 @@ export function ScrollySections({
                       className={`font-mono text-[11px] shrink-0 tabular-nums ${
                         winner
                           ? 'text-[#F5F5F7] font-semibold'
-                          : 'text-[#86868B]/60'
+                          : 'text-[#A8A8B0]/80 md:text-[#86868B]/60'
                       }`}
                     >
                       {winner
@@ -266,11 +271,11 @@ export function ScrollySections({
             </div>
 
             {/* PODIO 2: TOP 5 MICHELADO */}
-            <div className="rounded-2xl bg-[#111114]/94 backdrop-blur-sm border border-[#222227] overflow-hidden flex flex-col">
+            <div className="rounded-2xl bg-[#0B0B0E]/85 backdrop-blur-md border border-[#222227] overflow-hidden flex flex-col">
               <button
                 type="button"
                 onClick={() => scrollToDirectory('michelado')}
-                className="w-full px-4 py-3 bg-[#16161B] border-b border-[#222227] flex items-center justify-between text-left hover:bg-[#1B1B22] transition-colors"
+                className="w-full px-4 py-3 bg-[#141419]/90 border-b border-[#222227] flex items-center justify-between text-left hover:bg-[#1B1B22] transition-colors"
               >
                 <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#F5F5F7] tracking-tight">
                   <Citrus
@@ -299,7 +304,7 @@ export function ScrollySections({
                           {winner.name}
                         </span>
                       ) : (
-                        <span className="text-[#86868B]/80 truncate">
+                        <span className="text-[#A8A8B0] md:text-[#86868B] truncate">
                           Disponible
                         </span>
                       )}
@@ -309,7 +314,7 @@ export function ScrollySections({
                       className={`font-mono text-[11px] shrink-0 tabular-nums ${
                         winner
                           ? 'text-[#F5F5F7] font-semibold'
-                          : 'text-[#86868B]/60'
+                          : 'text-[#A8A8B0]/80 md:text-[#86868B]/60'
                       }`}
                     >
                       {winner
@@ -336,7 +341,7 @@ export function ScrollySections({
             <button
               type="button"
               onClick={onOpenRateModal}
-              className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-[#111114] hover:border-[#00D1FF]/50 border border-[#222227] text-xs font-medium text-[#F5F5F7] transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-[#0B0B0E]/85 backdrop-blur-md hover:border-[#00D1FF]/50 border border-[#222227] text-xs font-medium text-[#F5F5F7] transition-colors"
             >
               <Camera className="w-3.5 h-3.5 text-[#00D1FF]" strokeWidth={1.5} />
               <span>Calificar Grani</span>

@@ -34,6 +34,24 @@ export interface GraniLocation {
   placeholderImage: string;
 }
 
+/**
+ * Official Universal Cross-Platform Google Maps URLs (iOS, Android & Web, no API key / no Firebase Dynamic Links).
+ */
+export function buildGoogleMapsSearchUrl(
+  name: string,
+  address: string,
+  municipality: string
+): string {
+  const query = encodeURIComponent(
+    `${name}, ${address}, ${municipality}, Antioquia`
+  );
+  return `https://www.google.com/maps/search/?api=1&query=${query}`;
+}
+
+export function buildGoogleMapsDirectionsUrl(lat: number, lng: number): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+}
+
 const ZERO_METRICS: GraniMetrics = {
   presentacion: 0,
   sabor: 0,
@@ -49,11 +67,7 @@ const ZERO_CATEGORY_STATS: GraniCategoryStats = {
   micheladoRating: 0,
 };
 
-/**
- * 24 localidades reales del Valle de Aburrá inicializadas en 0 votos/métricas
- * para lanzamiento limpio con participación 100% real en Dulce y Michelado.
- */
-export const locations: GraniLocation[] = [
+const RAW_LOCATIONS: Array<Omit<GraniLocation, 'googleMapsUrl'>> = [
   // --- CALDAS (Sur del Valle) ---
   {
     id: 'caldas-zoca',
@@ -63,7 +77,6 @@ export const locations: GraniLocation[] = [
     address: 'Cra. 49 #135 Sur-82, Caldas',
     lat: 6.0905,
     lng: -75.6364,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJV22mep6HRo4RXNMt8erOmio',
     priceRange: '$14.000 - $22.000 COP',
     rating: 0,
     votes: 0,
@@ -81,7 +94,6 @@ export const locations: GraniLocation[] = [
     address: 'Cra. 49 #26, Caldas',
     lat: 6.0882,
     lng: -75.6371,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJS-2e9GeHRo4RLFnc5rDPBsc',
     priceRange: '$13.000 - $19.000 COP',
     rating: 0,
     votes: 0,
@@ -99,7 +111,6 @@ export const locations: GraniLocation[] = [
     address: 'Zona Urbana, Caldas',
     lat: 6.0911,
     lng: -75.6358,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJr_sgHmaHRo4R7y8QV-QjQWg',
     priceRange: '$12.000 - $18.000 COP',
     rating: 0,
     votes: 0,
@@ -119,7 +130,6 @@ export const locations: GraniLocation[] = [
     address: 'Cl. 81 Sur #60-13, La Estrella',
     lat: 6.1561,
     lng: -75.6438,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJw0wVLryBRo4Rrozhuioqqlw',
     priceRange: '$14.000 - $22.000 COP',
     rating: 0,
     votes: 0,
@@ -137,7 +147,6 @@ export const locations: GraniLocation[] = [
     address: 'Cl. 79 Sur #58-22, La Estrella',
     lat: 6.1538,
     lng: -75.6392,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJw0wVLryBRo4Rrozhuioqqlw',
     priceRange: '$12.000 - $18.000 COP',
     rating: 0,
     votes: 0,
@@ -157,7 +166,6 @@ export const locations: GraniLocation[] = [
     address: 'Cra. 44 #67 Sur-56, Sabaneta',
     lat: 6.1518,
     lng: -75.6152,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJf7bYQrODRo4RkOv5Qb2Rldw',
     priceRange: '$15.000 - $24.000 COP',
     rating: 0,
     votes: 0,
@@ -175,7 +183,6 @@ export const locations: GraniLocation[] = [
     address: 'Cra. 48 #70 Sur-30, Sabaneta',
     lat: 6.1492,
     lng: -75.6169,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJk7P_xLGDRo4RB8w-R11fryk',
     priceRange: '$14.000 - $22.000 COP',
     rating: 0,
     votes: 0,
@@ -193,7 +200,6 @@ export const locations: GraniLocation[] = [
     address: 'Cl. 72 Sur #44-29, Sabaneta',
     lat: 6.1504,
     lng: -75.6141,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJnQINBraDRo4RaowAHuSQTo0',
     priceRange: '$13.000 - $20.000 COP',
     rating: 0,
     votes: 0,
@@ -211,7 +217,6 @@ export const locations: GraniLocation[] = [
     address: 'Cl. 72 Sur #44-02, Sabaneta',
     lat: 6.1509,
     lng: -75.6135,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJwZFglN6DRo4RuHpFezyRS_M',
     priceRange: '$15.000 - $25.000 COP',
     rating: 0,
     votes: 0,
@@ -231,7 +236,6 @@ export const locations: GraniLocation[] = [
     address: 'Cl. 38A Sur #42-17, Envigado',
     lat: 6.1702,
     lng: -75.5861,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJUYojDzKDRo4RN75lQMYAY0o',
     priceRange: '$14.000 - $21.000 COP',
     rating: 0,
     votes: 0,
@@ -249,7 +253,6 @@ export const locations: GraniLocation[] = [
     address: 'Cra. 43 #38A Sur-69, Envigado',
     lat: 6.1698,
     lng: -75.5855,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJDT0j5LmDRo4RqmtB-HU5mt0',
     priceRange: '$13.000 - $19.000 COP',
     rating: 0,
     votes: 0,
@@ -267,7 +270,6 @@ export const locations: GraniLocation[] = [
     address: 'Cra. 42 #40C Sur-83, Envigado',
     lat: 6.1685,
     lng: -75.5878,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJO6byTgKDRo4RUbcwHsl5oaw',
     priceRange: '$14.000 - $22.000 COP',
     rating: 0,
     votes: 0,
@@ -285,7 +287,6 @@ export const locations: GraniLocation[] = [
     address: 'Cl. 40 Sur #45H-13, Envigado',
     lat: 6.1662,
     lng: -75.5892,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJvxRFAACDRo4RCHtUy8jDw0s',
     priceRange: '$12.000 - $18.000 COP',
     rating: 0,
     votes: 0,
@@ -305,7 +306,6 @@ export const locations: GraniLocation[] = [
     address: 'Cra. 53 #69-12, Itagüí',
     lat: 6.1825,
     lng: -75.6014,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJ_5Zzv6SDRo4RROZe7E4M2Nk',
     priceRange: '$13.000 - $20.000 COP',
     rating: 0,
     votes: 0,
@@ -323,7 +323,6 @@ export const locations: GraniLocation[] = [
     address: 'Cl. 89 #49-35, Itagüí',
     lat: 6.1852,
     lng: -75.5991,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJndFqdb-DRo4RA2jSg4ESoeY',
     priceRange: '$12.000 - $19.000 COP',
     rating: 0,
     votes: 0,
@@ -341,7 +340,6 @@ export const locations: GraniLocation[] = [
     address: 'Cl. 43 #49-20, Itagüí',
     lat: 6.1791,
     lng: -75.6035,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJk0IJ8-ODRo4RkCCOEOjMJhw',
     priceRange: '$13.000 - $18.000 COP',
     rating: 0,
     votes: 0,
@@ -361,7 +359,6 @@ export const locations: GraniLocation[] = [
     address: 'Cra. 35 #8A-39, El Poblado, Medellín',
     lat: 6.2092,
     lng: -75.5678,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJVaDyIGiDRo4RoRseHVv09qQ',
     priceRange: '$18.000 - $28.000 COP',
     rating: 0,
     votes: 0,
@@ -379,7 +376,6 @@ export const locations: GraniLocation[] = [
     address: 'Tv. 39D #39B-96, Laureles, Medellín',
     lat: 6.2448,
     lng: -75.5902,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJ6aB-g9gpRI4RjX68OpxU0tA',
     priceRange: '$15.000 - $25.000 COP',
     rating: 0,
     votes: 0,
@@ -397,7 +393,6 @@ export const locations: GraniLocation[] = [
     address: 'Cq. 4 #72-58, Laureles, Medellín',
     lat: 6.2435,
     lng: -75.5921,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJ61EghZ4pRI4RkEmW6J9lwd4',
     priceRange: '$14.000 - $22.000 COP',
     rating: 0,
     votes: 0,
@@ -415,7 +410,6 @@ export const locations: GraniLocation[] = [
     address: 'Cra. 65A #25-88, Guayabal, Medellín',
     lat: 6.2231,
     lng: -75.5842,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJX6W3zcQpRI4RkeTI2-nYgiU',
     priceRange: '$12.000 - $18.000 COP',
     rating: 0,
     votes: 0,
@@ -435,7 +429,6 @@ export const locations: GraniLocation[] = [
     address: 'Tv. 56A #57-23, Bello',
     lat: 6.3341,
     lng: -75.5602,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJW66xe7AvRI4RDHi4PNYPH0Q',
     priceRange: '$14.000 - $22.000 COP',
     rating: 0,
     votes: 0,
@@ -453,7 +446,6 @@ export const locations: GraniLocation[] = [
     address: 'Cl. 59 #46-90, Bello',
     lat: 6.3365,
     lng: -75.5581,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJxR12JbEvRI4Rbc7SurC6qdU',
     priceRange: '$13.000 - $19.000 COP',
     rating: 0,
     votes: 0,
@@ -471,7 +463,6 @@ export const locations: GraniLocation[] = [
     address: 'Dg. 55 #37-41 Local 121, Bello',
     lat: 6.3312,
     lng: -75.5539,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJqSOq5t4vRI4Rg3gDAT2shQw',
     priceRange: '$14.000 - $21.000 COP',
     rating: 0,
     votes: 0,
@@ -491,7 +482,6 @@ export const locations: GraniLocation[] = [
     address: 'Cl. 50 #49-21, Copacabana',
     lat: 6.3472,
     lng: -75.5115,
-    googleMapsUrl: 'https://maps.app.goo.gl/ChIJW66xe7AvRI4RDHi4PNYPH0Q',
     priceRange: '$13.000 - $19.000 COP',
     rating: 0,
     votes: 0,
@@ -502,6 +492,15 @@ export const locations: GraniLocation[] = [
     placeholderImage: '/images/grani-default.jpg',
   },
 ];
+
+export const locations: GraniLocation[] = RAW_LOCATIONS.map((spot) => ({
+  ...spot,
+  googleMapsUrl: buildGoogleMapsSearchUrl(
+    spot.name,
+    spot.address,
+    spot.municipality
+  ),
+}));
 
 export const MUNICIPALITIES = [
   'Todos',
@@ -520,6 +519,7 @@ export type MunicipalityFilter = (typeof MUNICIPALITIES)[number];
 export interface RankedGraniLocation extends GraniLocation {
   rank: number;
   resolvedImage: string;
+  directionsUrl: string;
 }
 
 export function resolveStudioFlavorImage(loc: GraniLocation): string {
@@ -598,6 +598,7 @@ export function computeRankedLocations(
       ...loc,
       rank: index + 1,
       resolvedImage: resolveStudioFlavorImage(loc),
+      directionsUrl: buildGoogleMapsDirectionsUrl(loc.lat, loc.lng),
     }));
 }
 

@@ -72,7 +72,7 @@ export function DirectorySection({
   return (
     <section
       id="directorio"
-      className="relative z-30 bg-[#050507] border-t border-[#222227] pt-20 pb-28"
+      className="relative z-10 bg-[#050507] border-t border-[#222227] pt-20 pb-28"
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         {/* Directory Header */}

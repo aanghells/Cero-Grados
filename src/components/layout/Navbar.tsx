@@ -129,12 +129,12 @@ export function Navbar({ onOpenRateModal, onOpenLoginModal }: NavbarProps) {
         </div>
       </header>
 
-      {/* Mobile thumb-zone floating button */}
-      <div className="fixed bottom-5 right-4 z-40 sm:hidden">
+      {/* Floating quick-action button visible ONLY on desktop (>= 768px) so it never blocks mobile cards or map UI */}
+      <div className="hidden md:flex fixed bottom-6 right-6 z-40">
         <button
           type="button"
           onClick={() => onOpenRateModal()}
-          className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-[#111114]/95 backdrop-blur-md border border-[#222227] active:scale-95 text-xs font-semibold text-[#F5F5F7] transition-transform"
+          className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-[#111114]/95 backdrop-blur-md border border-[#222227] hover:border-[#00D1FF]/60 active:scale-95 text-xs font-semibold text-[#F5F5F7] transition-all"
         >
           <Camera className="w-4 h-4 text-[#00D1FF]" strokeWidth={1.5} />
           <span>Calificar Grani</span>
