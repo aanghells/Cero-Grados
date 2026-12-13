@@ -1,1 +1,5 @@
-export { GRANIZADO_LOCATIONS as MOCK_SPOTS, MUNICIPALITIES } from './locations';
+export {
+  RANKED_LOCATIONS as MOCK_SPOTS,
+  MUNICIPALITIES,
+  locations,
+} from './locations';

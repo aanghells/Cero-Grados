@@ -1,210 +1,605 @@
-import { GranizadoLocation, Municipality } from '@/types/granizado';
+export type GraniCategory = 'dulce' | 'michelado';
 
-export const MUNICIPALITIES: Municipality[] = [
+export interface GraniMetrics {
+  presentacion: number; // 0.0 (sin votos) o 1.0 a 5.0
+  sabor: number; // 0.0 (sin votos) o 1.0 a 5.0
+  licor: number; // 0.0 (sin votos) o 1.0 a 5.0
+  precio: number; // 0.0 (sin votos) o 1.0 a 5.0
+  atencion: number; // 0.0 (sin votos) o 1.0 a 5.0
+}
+
+export interface GraniCategoryStats {
+  dulceVotes: number;
+  dulceRating: number;
+  micheladoVotes: number;
+  micheladoRating: number;
+}
+
+export interface GraniLocation {
+  id: string;
+  name: string;
+  municipality: string;
+  zone: string;
+  address: string;
+  lat: number;
+  lng: number;
+  googleMapsUrl: string;
+  priceRange: string;
+  rating: number;
+  votes: number;
+  verifiedPhotosCount: number;
+  recommendedFlavor: string;
+  metrics: GraniMetrics;
+  categoryStats: GraniCategoryStats;
+  placeholderImage: string;
+}
+
+const ZERO_METRICS: GraniMetrics = {
+  presentacion: 0,
+  sabor: 0,
+  licor: 0,
+  precio: 0,
+  atencion: 0,
+};
+
+const ZERO_CATEGORY_STATS: GraniCategoryStats = {
+  dulceVotes: 0,
+  dulceRating: 0,
+  micheladoVotes: 0,
+  micheladoRating: 0,
+};
+
+/**
+ * 24 localidades reales del Valle de Aburrá inicializadas en 0 votos/métricas
+ * para lanzamiento limpio con participación 100% real en Dulce y Michelado.
+ */
+export const locations: GraniLocation[] = [
+  // --- CALDAS (Sur del Valle) ---
+  {
+    id: 'caldas-zoca',
+    name: 'Granizados Zoca Cocktails',
+    municipality: 'Caldas',
+    zone: 'Zona Centro',
+    address: 'Cra. 49 #135 Sur-82, Caldas',
+    lat: 6.0905,
+    lng: -75.6364,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJV22mep6HRo4RXNMt8erOmio',
+    priceRange: '$14.000 - $22.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Maracuyá con Vodka',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'caldas-fercho',
+    name: 'Fercho Sugar Cocktails',
+    municipality: 'Caldas',
+    zone: 'Zona Centro',
+    address: 'Cra. 49 #26, Caldas',
+    lat: 6.0882,
+    lng: -75.6371,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJS-2e9GeHRo4RLFnc5rDPBsc',
+    priceRange: '$13.000 - $19.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Fresa con Aguardiente',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'caldas-1993',
+    name: 'Granizados 1993',
+    municipality: 'Caldas',
+    zone: 'Sector Parque',
+    address: 'Zona Urbana, Caldas',
+    lat: 6.0911,
+    lng: -75.6358,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJr_sgHmaHRo4R7y8QV-QjQWg',
+    priceRange: '$12.000 - $18.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Cereza y Ron Blanco',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+
+  // --- LA ESTRELLA ---
+  {
+    id: 'estrella-zoca',
+    name: 'Granizados Zoca Cocktails La Estrella',
+    municipality: 'La Estrella',
+    zone: 'Parque Principal',
+    address: 'Cl. 81 Sur #60-13, La Estrella',
+    lat: 6.1561,
+    lng: -75.6438,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJw0wVLryBRo4Rrozhuioqqlw',
+    priceRange: '$14.000 - $22.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Mango Biche y Vodka',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'estrella-parche',
+    name: 'La Terraza del Granizado',
+    municipality: 'La Estrella',
+    zone: 'Sector El Pedrero',
+    address: 'Cl. 79 Sur #58-22, La Estrella',
+    lat: 6.1538,
+    lng: -75.6392,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJw0wVLryBRo4Rrozhuioqqlw',
+    priceRange: '$12.000 - $18.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Frutos Rojos con Ron',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+
+  // --- SABANETA ---
+  {
+    id: 'sabaneta-laofi',
+    name: 'LA OFI Granizados',
+    municipality: 'Sabaneta',
+    zone: 'Sector Parque',
+    address: 'Cra. 44 #67 Sur-56, Sabaneta',
+    lat: 6.1518,
+    lng: -75.6152,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJf7bYQrODRo4RkOv5Qb2Rldw',
+    priceRange: '$15.000 - $24.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Maracuyá - Vodka & Jägermeister',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'sabaneta-prisma',
+    name: 'Cócteles y Granizados Prisma',
+    municipality: 'Sabaneta',
+    zone: 'Sector Las Casitas',
+    address: 'Cra. 48 #70 Sur-30, Sabaneta',
+    lat: 6.1492,
+    lng: -75.6169,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJk7P_xLGDRo4RB8w-R11fryk',
+    priceRange: '$14.000 - $22.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado Especial de Fresa y Tequila',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'sabaneta-varsity',
+    name: 'Varsity Sabaneta',
+    municipality: 'Sabaneta',
+    zone: 'Cerca al Parque',
+    address: 'Cl. 72 Sur #44-29, Sabaneta',
+    lat: 6.1504,
+    lng: -75.6141,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJnQINBraDRo4RaowAHuSQTo0',
+    priceRange: '$13.000 - $20.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado Blue Ice con Ginebra',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'sabaneta-shupa',
+    name: 'SHUPA SHOTS Sabaneta',
+    municipality: 'Sabaneta',
+    zone: 'Betania',
+    address: 'Cl. 72 Sur #44-02, Sabaneta',
+    lat: 6.1509,
+    lng: -75.6135,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJwZFglN6DRo4RuHpFezyRS_M',
+    priceRange: '$15.000 - $25.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Kiwi con Ron y Vodka',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+
+  // --- ENVIGADO ---
+  {
+    id: 'envigado-latusa',
+    name: 'Granizados La Tusa',
+    municipality: 'Envigado',
+    zone: 'Zona 9 / Parque Envigado',
+    address: 'Cl. 38A Sur #42-17, Envigado',
+    lat: 6.1702,
+    lng: -75.5861,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJUYojDzKDRo4RN75lQMYAY0o',
+    priceRange: '$14.000 - $21.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Lulo con Mezcal o Aguardiente',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'envigado-angel',
+    name: 'Granizados Angel Cóctel',
+    municipality: 'Envigado',
+    zone: 'Sector Parque',
+    address: 'Cra. 43 #38A Sur-69, Envigado',
+    lat: 6.1698,
+    lng: -75.5855,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJDT0j5LmDRo4RqmtB-HU5mt0',
+    priceRange: '$13.000 - $19.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Limonada de Coco con Ron',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'envigado-la42',
+    name: 'La 42 Granizados',
+    municipality: 'Envigado',
+    zone: 'Zona 7',
+    address: 'Cra. 42 #40C Sur-83, Envigado',
+    lat: 6.1685,
+    lng: -75.5878,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJO6byTgKDRo4RUbcwHsl5oaw',
+    priceRange: '$14.000 - $22.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Mango con Vodka y Tajín',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'envigado-elparche',
+    name: 'El Parche Granizados',
+    municipality: 'Envigado',
+    zone: 'Zona 8',
+    address: 'Cl. 40 Sur #45H-13, Envigado',
+    lat: 6.1662,
+    lng: -75.5892,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJvxRFAACDRo4RCHtUy8jDw0s',
+    priceRange: '$12.000 - $18.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Fresa y Limón con Ron',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+
+  // --- ITAGÜÍ ---
+  {
+    id: 'itagi-sofresh',
+    name: 'Granizados SO FRESH',
+    municipality: 'Itagüí',
+    zone: 'Villa Ventura',
+    address: 'Cra. 53 #69-12, Itagüí',
+    lat: 6.1825,
+    lng: -75.6014,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJ_5Zzv6SDRo4RROZe7E4M2Nk',
+    priceRange: '$13.000 - $20.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Maracuyá y Tequila',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'itagi-tropical',
+    name: 'Granizados Tropical Zone',
+    municipality: 'Itagüí',
+    zone: 'San Fernando',
+    address: 'Cl. 89 #49-35, Itagüí',
+    lat: 6.1852,
+    lng: -75.5991,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJndFqdb-DRo4RA2jSg4ESoeY',
+    priceRange: '$12.000 - $19.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Cereza y Ron Blanco',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'itagi-nieblarosa',
+    name: 'Niebla Rosa Granizados',
+    municipality: 'Itagüí',
+    zone: 'Germania',
+    address: 'Cl. 43 #49-20, Itagüí',
+    lat: 6.1791,
+    lng: -75.6035,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJk0IJ8-ODRo4RkCCOEOjMJhw',
+    priceRange: '$13.000 - $18.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Frutos Silvestres con Ginebra',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+
+  // --- MEDELLÍN ---
+  {
+    id: 'medellin-bajocero',
+    name: 'Bajo Cero Lab - Provenza',
+    municipality: 'Medellín',
+    zone: 'El Poblado / Provenza',
+    address: 'Cra. 35 #8A-39, El Poblado, Medellín',
+    lat: 6.2092,
+    lng: -75.5678,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJVaDyIGiDRo4RoRseHVv09qQ',
+    priceRange: '$18.000 - $28.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Cereza Silvestre & Tequila Reposado',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'medellin-siglo22',
+    name: 'Granizados Siglo 22 - Laureles',
+    municipality: 'Medellín',
+    zone: 'Laureles / Primer Parque',
+    address: 'Tv. 39D #39B-96, Laureles, Medellín',
+    lat: 6.2448,
+    lng: -75.5902,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJ6aB-g9gpRI4RjX68OpxU0tA',
+    priceRange: '$15.000 - $25.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Mango Biche + Vodka & Tequila',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'medellin-iceparadise',
+    name: 'Ice Paradise - Laureles',
+    municipality: 'Medellín',
+    zone: 'Laureles',
+    address: 'Cq. 4 #72-58, Laureles, Medellín',
+    lat: 6.2435,
+    lng: -75.5921,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJ61EghZ4pRI4RkEmW6J9lwd4',
+    priceRange: '$14.000 - $22.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Maracuyá con Triple Sec',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'medellin-antioquia',
+    name: 'Granizados Barrio Antioquia',
+    municipality: 'Medellín',
+    zone: 'Guayabal',
+    address: 'Cra. 65A #25-88, Guayabal, Medellín',
+    lat: 6.2231,
+    lng: -75.5842,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJX6W3zcQpRI4RkeTI2-nYgiU',
+    priceRange: '$12.000 - $18.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Mora con Ron Blanco',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+
+  // --- BELLO (Norte del Valle) ---
+  {
+    id: 'bello-epifania',
+    name: 'Emojis Cocktail Epifanía',
+    municipality: 'Bello',
+    zone: 'El Cairo',
+    address: 'Tv. 56A #57-23, Bello',
+    lat: 6.3341,
+    lng: -75.5602,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJW66xe7AvRI4RDHi4PNYPH0Q',
+    priceRange: '$14.000 - $22.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Cereza Ácida + Jägermeister',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'bello-revival',
+    name: 'Revival Granizados & Shots',
+    municipality: 'Bello',
+    zone: 'San Andrés',
+    address: 'Cl. 59 #46-90, Bello',
+    lat: 6.3365,
+    lng: -75.5581,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJxR12JbEvRI4Rbc7SurC6qdU',
+    priceRange: '$13.000 - $19.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Mango Maracuyá con Vodka',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+  {
+    id: 'bello-santossorbos',
+    name: 'Santos Sorbos Bello',
+    municipality: 'Bello',
+    zone: 'C.C. Estación Bello',
+    address: 'Dg. 55 #37-41 Local 121, Bello',
+    lat: 6.3312,
+    lng: -75.5539,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJqSOq5t4vRI4Rg3gDAT2shQw',
+    priceRange: '$14.000 - $21.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Maracuyá con Ginebra',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+
+  // --- COPACABANA (Norte) ---
+  {
+    id: 'copacabana-zoca',
+    name: 'Granizados Zoca Copacabana',
+    municipality: 'Copacabana',
+    zone: 'Sector Parque',
+    address: 'Cl. 50 #49-21, Copacabana',
+    lat: 6.3472,
+    lng: -75.5115,
+    googleMapsUrl: 'https://maps.app.goo.gl/ChIJW66xe7AvRI4RDHi4PNYPH0Q',
+    priceRange: '$13.000 - $19.000 COP',
+    rating: 0,
+    votes: 0,
+    verifiedPhotosCount: 0,
+    recommendedFlavor: 'Granizado de Lulo con Ron y Limón',
+    metrics: { ...ZERO_METRICS },
+    categoryStats: { ...ZERO_CATEGORY_STATS },
+    placeholderImage: '/images/grani-default.jpg',
+  },
+];
+
+export const MUNICIPALITIES = [
   'Todos',
   'Medellín',
-  'Envigado',
   'Sabaneta',
+  'Envigado',
   'Bello',
   'Itagüí',
   'Caldas',
-];
+  'La Estrella',
+  'Copacabana',
+] as const;
 
-/**
- * Real-coordinate directory of Valle de Aburrá "Grani grani" locations.
- * Schema designed for automated ingestion from Google Maps Places API (`googlePlaceId`, `lat`, `lng`).
- */
-export const GRANIZADO_LOCATIONS: GranizadoLocation[] = [
-  {
-    id: 'loc-provenza-bajo-cero',
-    googlePlaceId: 'ChIJ8Z7xR9QoRI4R1pProvenzaCero01',
-    rank: 1,
-    name: 'Bajo Cero Lab · Provenza',
-    neighborhood: 'El Poblado · Provenza',
-    municipality: 'Medellín',
-    address: 'Cra. 35 #8A-39, El Poblado, Medellín',
-    lat: 6.2089,
-    lng: -75.5658,
-    googleMapsUrl:
-      'https://www.google.com/maps/dir/?api=1&destination=6.2089,-75.5658',
-    priceRange: '$18.000 - $22.000 COP',
-    signatureDrink: 'Cereza Silvestre & Tequila Reposado',
-    overallScore: 4.9,
-    metrics: {
-      liquorLevel: 4.9,
-      iceTexture: 5.0,
-      valueForMoney: 4.7,
-    },
-    verifiedPhotosCount: 342,
-    photoUrl: '/spots/spot-1-cereza.jpg',
-    s3PhotoKey: 'public/verified/medellin/bajo-cero-provenza-01.jpg',
-  },
-  {
-    id: 'loc-envigado-grani-club',
-    googlePlaceId: 'ChIJ2bK9T3EoRI4R2mBuenaMesaEnv02',
-    rank: 2,
-    name: 'Grani Club Jardín',
-    neighborhood: 'La Buena Mesa',
-    municipality: 'Envigado',
-    address: 'Cra. 44A #30 Sur-28, Envigado',
-    lat: 6.1731,
-    lng: -75.5852,
-    googleMapsUrl:
-      'https://www.google.com/maps/dir/?api=1&destination=6.1731,-75.5852',
-    priceRange: '$16.000 - $19.500 COP',
-    signatureDrink: 'Maracuyá Biche + Vodka & Tajín',
-    overallScore: 4.8,
-    metrics: {
-      liquorLevel: 4.8,
-      iceTexture: 4.9,
-      valueForMoney: 4.8,
-    },
-    verifiedPhotosCount: 289,
-    photoUrl: '/spots/spot-2-maracuya.jpg',
-    s3PhotoKey: 'public/verified/envigado/grani-club-jardin-01.jpg',
-  },
-  {
-    id: 'loc-sabaneta-artico',
-    googlePlaceId: 'ChIJ9dM4V1IoRI4R3sParqueSabaneta03',
-    rank: 3,
-    name: 'Ártico Artesanal',
-    neighborhood: 'Parque de Sabaneta',
-    municipality: 'Sabaneta',
-    address: 'Cl. 71 Sur #43B-18, Sabaneta',
-    lat: 6.1515,
-    lng: -75.6164,
-    googleMapsUrl:
-      'https://www.google.com/maps/dir/?api=1&destination=6.1515,-75.6164',
-    priceRange: '$14.500 - $18.000 COP',
-    signatureDrink: 'Frutos Rojos Doble Shot & Ginebra',
-    overallScore: 4.8,
-    metrics: {
-      liquorLevel: 4.7,
-      iceTexture: 4.8,
-      valueForMoney: 4.9,
-    },
-    verifiedPhotosCount: 234,
-    photoUrl: '/spots/spot-3-frutos.jpg',
-    s3PhotoKey: 'public/verified/sabaneta/artico-artesanal-01.jpg',
-  },
-  {
-    id: 'loc-laureles-escarcha',
-    googlePlaceId: 'ChIJ5wP2L8soRI4R4lLaurelesParque04',
-    rank: 4,
-    name: 'Escarcha Studio Laureles',
-    neighborhood: 'Segundo Parque de Laureles',
-    municipality: 'Medellín',
-    address: 'Circular 74B #39B-22, Laureles, Medellín',
-    lat: 6.2452,
-    lng: -75.5966,
-    googleMapsUrl:
-      'https://www.google.com/maps/dir/?api=1&destination=6.2452,-75.5966',
-    priceRange: '$15.500 - $19.000 COP',
-    signatureDrink: 'Blue Ice Cítrico & Ron Blanco',
-    overallScore: 4.7,
-    metrics: {
-      liquorLevel: 4.6,
-      iceTexture: 4.9,
-      valueForMoney: 4.6,
-    },
-    verifiedPhotosCount: 198,
-    photoUrl: '/spots/spot-4-blue.jpg',
-    s3PhotoKey: 'public/verified/medellin/escarcha-laureles-01.jpg',
-  },
-  {
-    id: 'loc-bello-cero-norte',
-    googlePlaceId: 'ChIJ3xN7Q2ApRI4R5bCabanasBello05',
-    rank: 5,
-    name: 'Cero Norte Grani Bar',
-    neighborhood: 'Cabañas',
-    municipality: 'Bello',
-    address: 'Diag. 52 #34-41, Cabañas, Bello',
-    lat: 6.3238,
-    lng: -75.5582,
-    googleMapsUrl:
-      'https://www.google.com/maps/dir/?api=1&destination=6.3238,-75.5582',
-    priceRange: '$13.500 - $16.500 COP',
-    signatureDrink: 'Cereza Ácida + Jägermeister',
-    overallScore: 4.6,
-    metrics: {
-      liquorLevel: 4.8,
-      iceTexture: 4.5,
-      valueForMoney: 4.8,
-    },
-    verifiedPhotosCount: 176,
-    photoUrl: '/spots/spot-5-jager.jpg',
-    s3PhotoKey: 'public/verified/bello/cero-norte-cabanas-01.jpg',
-  },
-  {
-    id: 'loc-la70-prisma-frio',
-    googlePlaceId: 'ChIJ7aR1K9soRI4R6mBoulevardLa7006',
-    rank: 6,
-    name: 'Prisma Frío · La 70',
-    neighborhood: 'Estadio · Boulevard La 70',
-    municipality: 'Medellín',
-    address: 'Cra. 70 #44B-52, Laureles-Estadio, Medellín',
-    lat: 6.2512,
-    lng: -75.5884,
-    googleMapsUrl:
-      'https://www.google.com/maps/dir/?api=1&destination=6.2512,-75.5884',
-    priceRange: '$15.000 - $18.500 COP',
-    signatureDrink: 'Mango Biche Michelado & Tequila Blanco',
-    overallScore: 4.6,
-    metrics: {
-      liquorLevel: 4.7,
-      iceTexture: 4.6,
-      valueForMoney: 4.6,
-    },
-    verifiedPhotosCount: 163,
-    photoUrl: '/spots/spot-8-mango.jpg',
-    s3PhotoKey: 'public/verified/medellin/prisma-frio-70-01.jpg',
-  },
-  {
-    id: 'loc-itagui-escarcha-sur',
-    googlePlaceId: 'ChIJ4vT8H5IoRI4R7iSimonBolivar07',
-    rank: 7,
-    name: 'Escarcha Sur Co.',
-    neighborhood: 'Parque Simón Bolívar',
-    municipality: 'Itagüí',
-    address: 'Cra. 50 #50-35, Centro, Itagüí',
-    lat: 6.1724,
-    lng: -75.6096,
-    googleMapsUrl:
-      'https://www.google.com/maps/dir/?api=1&destination=6.1724,-75.6096',
-    priceRange: '$13.000 - $16.000 COP',
-    signatureDrink: 'Lulo Escarchado & Aguardiente Cristal',
-    overallScore: 4.5,
-    metrics: {
-      liquorLevel: 4.5,
-      iceTexture: 4.6,
-      valueForMoney: 4.7,
-    },
-    verifiedPhotosCount: 141,
-    photoUrl: '/spots/spot-6-lulo.jpg',
-    s3PhotoKey: 'public/verified/itagui/escarcha-sur-01.jpg',
-  },
-  {
-    id: 'loc-caldas-bruma-fria',
-    googlePlaceId: 'ChIJ6zY5N0coRI4R8cParqueCaldas08',
-    rank: 8,
-    name: 'Bruma Fría del Sur',
-    neighborhood: 'Parque Principal',
-    municipality: 'Caldas',
-    address: 'Cra. 49 #129 Sur-44, Caldas, Antioquia',
-    lat: 6.0911,
-    lng: -75.6357,
-    googleMapsUrl:
-      'https://www.google.com/maps/dir/?api=1&destination=6.0911,-75.6357',
-    priceRange: '$12.000 - $15.000 COP',
-    signatureDrink: 'Mora Silvestre & Ron Añejo',
-    overallScore: 4.4,
-    metrics: {
-      liquorLevel: 4.3,
-      iceTexture: 4.5,
-      valueForMoney: 4.8,
-    },
-    verifiedPhotosCount: 94,
-    photoUrl: '/spots/spot-7-mora.jpg',
-    s3PhotoKey: 'public/verified/caldas/bruma-fria-caldas-01.jpg',
-  },
-];
+export type MunicipalityFilter = (typeof MUNICIPALITIES)[number];
+
+export interface RankedGraniLocation extends GraniLocation {
+  rank: number;
+  resolvedImage: string;
+}
+
+export function resolveStudioFlavorImage(loc: GraniLocation): string {
+  if (
+    loc.placeholderImage &&
+    loc.placeholderImage !== '/images/grani-default.jpg'
+  ) {
+    return loc.placeholderImage;
+  }
+
+  const flavor = loc.recommendedFlavor.toLowerCase();
+  if (flavor.includes('jäger') || flavor.includes('jager')) {
+    return '/spots/spot-5-jager.jpg';
+  }
+  if (flavor.includes('blue') || flavor.includes('coco')) {
+    return '/spots/spot-4-blue.jpg';
+  }
+  if (flavor.includes('mango') || flavor.includes('kiwi')) {
+    return '/spots/spot-8-mango.jpg';
+  }
+  if (flavor.includes('maracuyá') || flavor.includes('maracuya')) {
+    return '/spots/spot-2-maracuya.jpg';
+  }
+  if (flavor.includes('lulo')) {
+    return '/spots/spot-6-lulo.jpg';
+  }
+  if (flavor.includes('mora')) {
+    return '/spots/spot-7-mora.jpg';
+  }
+  if (flavor.includes('frutos') || flavor.includes('fresa')) {
+    return '/spots/spot-3-frutos.jpg';
+  }
+  return '/spots/spot-1-cereza.jpg';
+}
+
+export function computeRankedLocations(
+  source: GraniLocation[],
+  categoryFilter: 'all' | GraniCategory = 'all'
+): RankedGraniLocation[] {
+  return [...source]
+    .sort((a, b) => {
+      const aRating =
+        categoryFilter === 'dulce'
+          ? a.categoryStats.dulceRating
+          : categoryFilter === 'michelado'
+            ? a.categoryStats.micheladoRating
+            : a.rating;
+      const bRating =
+        categoryFilter === 'dulce'
+          ? b.categoryStats.dulceRating
+          : categoryFilter === 'michelado'
+            ? b.categoryStats.micheladoRating
+            : b.rating;
+
+      const aVotes =
+        categoryFilter === 'dulce'
+          ? a.categoryStats.dulceVotes
+          : categoryFilter === 'michelado'
+            ? a.categoryStats.micheladoVotes
+            : a.votes;
+      const bVotes =
+        categoryFilter === 'dulce'
+          ? b.categoryStats.dulceVotes
+          : categoryFilter === 'michelado'
+            ? b.categoryStats.micheladoVotes
+            : b.votes;
+
+      if (bRating !== aRating) return bRating - aRating;
+      if (bVotes !== aVotes) return bVotes - aVotes;
+      if (b.verifiedPhotosCount !== a.verifiedPhotosCount) {
+        return b.verifiedPhotosCount - a.verifiedPhotosCount;
+      }
+      return a.name.localeCompare(b.name, 'es');
+    })
+    .map((loc, index) => ({
+      ...loc,
+      rank: index + 1,
+      resolvedImage: resolveStudioFlavorImage(loc),
+    }));
+}
+
+export const RANKED_LOCATIONS: RankedGraniLocation[] =
+  computeRankedLocations(locations);

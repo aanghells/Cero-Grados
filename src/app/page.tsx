@@ -1,16 +1,25 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AuthProvider } from '@/context/AuthContext';
 import { Navbar } from '@/components/layout/Navbar';
 import { ScrollySections } from '@/components/scrolly/ScrollySections';
-import { DirectorySection } from '@/components/directory/DirectorySection';
+import {
+  CategoryFilter,
+  DirectorySection,
+} from '@/components/directory/DirectorySection';
 import { LoginModal } from '@/components/modals/LoginModal';
 import { RateGraniModal } from '@/components/modals/RateGraniModal';
 import { Footer } from '@/components/layout/Footer';
+import {
+  GraniCategory,
+  GraniLocation,
+  computeRankedLocations,
+  locations as initialLocations,
+} from '@/data/locations';
+import { SpotMetrics } from '@/types/granizado';
 
-// Client-only WebGL 3D Canvas to prevent SSR hydration mismatch
 const GranizadoCanvas = dynamic(
   () =>
     import('@/components/three/GranizadoCanvas').then(
@@ -20,48 +29,152 @@ const GranizadoCanvas = dynamic(
 );
 
 export default function HomePage() {
+  const [spotsSource, setSpotsSource] =
+    useState<GraniLocation[]>(initialLocations);
+  const [directoryCategory, setDirectoryCategory] =
+    useState<CategoryFilter>('all');
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isRateModalOpen, setIsRateModalOpen] = useState(false);
   const [preselectedSpotId, setPreselectedSpotId] = useState<
     string | undefined
   >(undefined);
 
+  const rankedSpots = useMemo(
+    () => computeRankedLocations(spotsSource),
+    [spotsSource]
+  );
+
   const handleOpenRateModal = (spotId?: string) => {
     setPreselectedSpotId(spotId);
     setIsRateModalOpen(true);
   };
 
+  const handleRatingCreated = ({
+    spotId,
+    category,
+    metrics,
+    photoPreviewUrl,
+  }: {
+    spotId: string;
+    category: GraniCategory;
+    metrics: SpotMetrics;
+    photoPreviewUrl: string;
+  }) => {
+    setSpotsSource((prev) =>
+      prev.map((loc) => {
+        if (loc.id !== spotId) return loc;
+
+        const nextVotes = loc.votes + 1;
+        const voteAvg =
+          (metrics.presentacion +
+            metrics.sabor +
+            metrics.licor +
+            metrics.precio +
+            metrics.atencion) /
+          5;
+
+        const avgField = (oldVal: number, newVal: number) =>
+          Number(((oldVal * loc.votes + newVal) / nextVotes).toFixed(2));
+
+        const nextPresentacion = avgField(
+          loc.metrics.presentacion,
+          metrics.presentacion
+        );
+        const nextSabor = avgField(loc.metrics.sabor, metrics.sabor);
+        const nextLicor = avgField(loc.metrics.licor, metrics.licor);
+        const nextPrecio = avgField(loc.metrics.precio, metrics.precio);
+        const nextAtencion = avgField(loc.metrics.atencion, metrics.atencion);
+
+        const nextOverall = Number(
+          (
+            (nextPresentacion +
+              nextSabor +
+              nextLicor +
+              nextPrecio +
+              nextAtencion) /
+            5
+          ).toFixed(2)
+        );
+
+        const prevCat = loc.categoryStats;
+        const nextCategoryStats =
+          category === 'dulce'
+            ? {
+                ...prevCat,
+                dulceVotes: prevCat.dulceVotes + 1,
+                dulceRating: Number(
+                  (
+                    (prevCat.dulceRating * prevCat.dulceVotes + voteAvg) /
+                    (prevCat.dulceVotes + 1)
+                  ).toFixed(2)
+                ),
+              }
+            : {
+                ...prevCat,
+                micheladoVotes: prevCat.micheladoVotes + 1,
+                micheladoRating: Number(
+                  (
+                    (prevCat.micheladoRating * prevCat.micheladoVotes +
+                      voteAvg) /
+                    (prevCat.micheladoVotes + 1)
+                  ).toFixed(2)
+                ),
+              };
+
+        return {
+          ...loc,
+          votes: nextVotes,
+          verifiedPhotosCount: loc.verifiedPhotosCount + 1,
+          rating: nextOverall,
+          metrics: {
+            presentacion: nextPresentacion,
+            sabor: nextSabor,
+            licor: nextLicor,
+            precio: nextPrecio,
+            atencion: nextAtencion,
+          },
+          categoryStats: nextCategoryStats,
+          placeholderImage: photoPreviewUrl || loc.placeholderImage,
+        };
+      })
+    );
+  };
+
   return (
     <AuthProvider>
       <main className="relative min-h-screen bg-[#050507] text-[#F5F5F7]">
-        {/* Minimal Apple-Style Header with Auth + Floating Mobile CTA */}
         <Navbar
           onOpenRateModal={handleOpenRateModal}
           onOpenLoginModal={() => setIsLoginModalOpen(true)}
         />
 
-        {/* Fixed 3D Scrollytelling Canvas (fades out cleanly entering #directorio) */}
         <GranizadoCanvas />
 
-        {/* Sections 1 - 3: Hero, Value Proposition & La Ruta Top 1-5 */}
-        <ScrollySections />
+        <ScrollySections
+          spotsSource={spotsSource}
+          onOpenRateModal={() => handleOpenRateModal()}
+          onExploreCategory={(cat) => setDirectoryCategory(cat)}
+        />
 
-        {/* Section 4: Functional Directory (Lista / Mapa Toggle + Filters) */}
-        <DirectorySection onOpenRateModal={handleOpenRateModal} />
+        <DirectorySection
+          spotsSource={spotsSource}
+          selectedCategory={directoryCategory}
+          onSelectCategory={setDirectoryCategory}
+          onOpenRateModal={handleOpenRateModal}
+        />
 
-        {/* Footer */}
         <Footer />
 
-        {/* Apple-Style Login Modal (AWS Cognito Ready) */}
         <LoginModal
           isOpen={isLoginModalOpen}
           onClose={() => setIsLoginModalOpen(false)}
         />
 
-        {/* Verified Photo Rating Modal (1-Step Auth Gate + Search + Canvas Compression) */}
         <RateGraniModal
           isOpen={isRateModalOpen}
+          spots={rankedSpots}
           preselectedSpotId={preselectedSpotId}
+          onRatingCreated={handleRatingCreated}
           onClose={() => setIsRateModalOpen(false)}
         />
       </main>

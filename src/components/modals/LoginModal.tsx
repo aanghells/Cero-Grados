@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Lock, Mail, ShieldCheck, X } from 'lucide-react';
+import { Mail, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 interface LoginModalProps {
@@ -202,14 +202,9 @@ export function LoginModal({ isOpen, onClose }: LoginModalProps) {
             disabled={isLoading}
             className="w-full py-3 rounded-xl bg-[#18181D] hover:bg-[#22222A] border border-[#222227] text-sm font-medium text-[#F5F5F7] transition-colors disabled:opacity-50"
           >
-            {isLoading ? 'Autenticando...' : 'Continuar con Correo'}
+            {isLoading ? 'Entrando...' : 'Continuar con correo'}
           </button>
         </form>
-
-        <p className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-[#86868B]">
-          <Lock className="w-3 h-3" strokeWidth={1.5} />
-          <span>Preparado para AWS Cognito User Pools</span>
-        </p>
       </div>
     </div>
   );

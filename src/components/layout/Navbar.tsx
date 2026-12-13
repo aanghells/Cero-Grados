@@ -15,14 +15,18 @@ export function Navbar({ onOpenRateModal, onOpenLoginModal }: NavbarProps) {
 
   return (
     <>
-      <header className="fixed top-0 inset-x-0 z-40 bg-[#050507]/78 backdrop-blur-xl border-b border-[#222227]/80">
+      <header className="fixed top-0 inset-x-0 z-40 bg-[#050507]/80 backdrop-blur-xl border-b border-[#222227]/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          {/* Brand Identity */}
+          {/* Brand Identity with Official Cero Grados Emblem */}
           <a
             href="#scrolly-hero"
             className="flex items-center gap-2.5 group focus:outline-none"
           >
-            <span className="w-2 h-2 rounded-full bg-[#00D1FF] transition-transform duration-300 group-hover:scale-125" />
+            <img
+              src="/images/logo-cero-grados.jpg"
+              alt="Logo Cero Grados"
+              className="w-7 h-7 rounded-full object-cover border border-[#00D1FF]/45 transition-transform duration-300 group-hover:scale-105"
+            />
             <span className="text-sm font-semibold tracking-tight text-[#F5F5F7]">
               CERO GRADOS
             </span>
@@ -118,7 +122,7 @@ export function Navbar({ onOpenRateModal, onOpenLoginModal }: NavbarProps) {
                 className="w-3.5 h-3.5 text-[#00D1FF]"
                 strokeWidth={1.5}
               />
-              <span className="hidden xs:inline sm:inline">Calificar Grani</span>
+              <span className="hidden sm:inline">Calificar Grani</span>
               <span className="sm:hidden">Calificar</span>
             </button>
           </div>

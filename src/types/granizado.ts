@@ -1,49 +1,20 @@
-export type Municipality =
-  | 'Todos'
-  | 'Medellín'
-  | 'Envigado'
-  | 'Sabaneta'
-  | 'Bello'
-  | 'Itagüí'
-  | 'Caldas';
+import {
+  GraniCategory,
+  GraniMetrics,
+  MunicipalityFilter,
+  RankedGraniLocation,
+} from '@/data/locations';
 
-export type SpotMunicipality = Exclude<Municipality, 'Todos'>;
+export type Municipality = MunicipalityFilter;
+export type SpotMunicipality = Exclude<MunicipalityFilter, 'Todos'>;
 
-export interface SpotMetrics {
-  /** Nivel de Licor (1.0 - 5.0) */
-  liquorLevel: number;
-  /** Textura del Hielo (1.0 - 5.0) */
-  iceTexture: number;
-  /** Relación Precio / Calidad (1.0 - 5.0) */
-  valueForMoney: number;
-}
+export type SpotMetrics = GraniMetrics;
 
-/**
- * Schema structured for Google Maps Places API import + AWS Amplify Gen 2 (DynamoDB & S3).
- */
-export interface GranizadoLocation {
-  id: string;
-  googlePlaceId: string;
-  rank: number;
-  name: string;
-  neighborhood: string;
-  municipality: SpotMunicipality;
-  address: string;
-  lat: number;
-  lng: number;
-  googleMapsUrl: string;
-  priceRange: string;
-  signatureDrink: string;
-  overallScore: number;
-  metrics: SpotMetrics;
-  verifiedPhotosCount: number;
-  photoUrl: string;
-  s3PhotoKey?: string;
-}
+export type GranizadoLocation = RankedGraniLocation;
 
 export interface SuggestedNewSpotInput {
   name: string;
-  municipality: SpotMunicipality;
+  municipality: string;
   address: string;
 }
 
@@ -53,7 +24,8 @@ export interface SuggestedNewSpotInput {
 export interface VerifiedRatingPayload {
   spotId: string | 'new-suggestion';
   spotName: string;
-  municipality: SpotMunicipality;
+  municipality: string;
+  category: GraniCategory;
   suggestedSpot?: SuggestedNewSpotInput;
   metrics: SpotMetrics;
   comment: string;

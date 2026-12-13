@@ -43,7 +43,7 @@ body {
 
 /* Minimal Apple-dark overrides for Leaflet map controls */
 .cero-leaflet-map.leaflet-container {
-  background-color: #08080B;
+  background-color: #050507 !important;
   font-family: inherit;
 }
 
@@ -55,7 +55,7 @@ body {
 }
 
 .cero-leaflet-map .leaflet-control-zoom a {
-  background-color: rgba(17, 17, 20, 0.92) !important;
+  background-color: rgba(17, 17, 20, 0.94) !important;
   color: #F5F5F7 !important;
   border-bottom: 1px solid #222227 !important;
   width: 34px !important;
@@ -69,12 +69,12 @@ body {
 }
 
 .cero-leaflet-map .leaflet-control-zoom a:hover {
-  background-color: #1C1C22 !important;
+  background-color: #1A1A20 !important;
   color: #00D1FF !important;
 }
 
 .cero-leaflet-map .leaflet-control-attribution {
-  background-color: rgba(5, 5, 7, 0.72) !important;
+  background-color: rgba(5, 5, 7, 0.78) !important;
   color: #86868B !important;
   font-size: 10px !important;
   padding: 2px 8px !important;
@@ -88,4 +88,9 @@ body {
 .cero-pin-wrapper {
   background: transparent !important;
   border: none !important;
+}
+
+/* Pure Obsidian (#050507 / #111114) & Cold Slate color grading applied strictly to OSM tiles */
+.cero-leaflet-map .leaflet-tile-pane {
+  filter: url(#cero-obsidian-map);
 }

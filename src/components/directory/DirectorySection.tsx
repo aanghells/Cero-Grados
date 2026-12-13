@@ -4,57 +4,69 @@ import React, { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   Camera,
-  Filter,
+  Cherry,
+  Citrus,
   LayoutGrid,
   Map as MapIcon,
-  ShieldCheck,
 } from 'lucide-react';
-import { GRANIZADO_LOCATIONS, MUNICIPALITIES } from '@/data/locations';
-import { Municipality } from '@/types/granizado';
+import {
+  GraniCategory,
+  GraniLocation,
+  MUNICIPALITIES,
+  MunicipalityFilter,
+  computeRankedLocations,
+} from '@/data/locations';
 import { SpotCard } from './SpotCard';
 
-// Client-only Leaflet Map to prevent SSR window reference errors
-const GranizadosMap = dynamic(
-  () => import('./GranizadosMap').then((mod) => mod.GranizadosMap),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="w-full h-[540px] sm:h-[620px] rounded-3xl bg-[#111114] border border-[#222227] flex items-center justify-center">
-        <div className="flex items-center gap-2.5 text-xs text-[#86868B]">
-          <span className="w-2 h-2 rounded-full bg-[#00D1FF] animate-pulse" />
-          <span>Cargando cartografía oscura del Valle de Aburrá...</span>
-        </div>
+const GranizadosMap = dynamic(() => import('./GranizadosMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-[540px] sm:h-[640px] rounded-3xl bg-[#050507] border border-[#222227] flex items-center justify-center">
+      <div className="flex items-center gap-2.5 text-xs text-[#86868B]">
+        <span className="w-2 h-2 rounded-full bg-[#00D1FF] animate-pulse" />
+        <span>Cargando mapa del Valle de Aburrá...</span>
       </div>
-    ),
-  }
-);
+    </div>
+  ),
+});
 
 type DirectoryViewMode = 'list' | 'map';
+export type CategoryFilter = 'all' | GraniCategory;
 
 interface DirectorySectionProps {
+  spotsSource: GraniLocation[];
+  selectedCategory: CategoryFilter;
+  onSelectCategory: (category: CategoryFilter) => void;
   onOpenRateModal: (preselectedSpotId?: string) => void;
 }
 
-export function DirectorySection({ onOpenRateModal }: DirectorySectionProps) {
+export function DirectorySection({
+  spotsSource,
+  selectedCategory,
+  onSelectCategory,
+  onOpenRateModal,
+}: DirectorySectionProps) {
   const [selectedMunicipality, setSelectedMunicipality] =
-    useState<Municipality>('Todos');
+    useState<MunicipalityFilter>('Todos');
   const [viewMode, setViewMode] = useState<DirectoryViewMode>('list');
 
-  const filteredSpots = useMemo(() => {
-    const sorted = [...GRANIZADO_LOCATIONS].sort((a, b) => a.rank - b.rank);
-    if (selectedMunicipality === 'Todos') {
-      return sorted;
-    }
-    return sorted.filter((spot) => spot.municipality === selectedMunicipality);
-  }, [selectedMunicipality]);
+  const rankedSpots = useMemo(
+    () => computeRankedLocations(spotsSource, selectedCategory),
+    [spotsSource, selectedCategory]
+  );
 
-  const totalVerifiedPhotos = useMemo(
-    () =>
-      GRANIZADO_LOCATIONS.reduce(
-        (acc, item) => acc + item.verifiedPhotosCount,
-        0
-      ),
-    []
+  const filteredSpots = useMemo(() => {
+    if (selectedMunicipality === 'Todos') {
+      return rankedSpots;
+    }
+    return rankedSpots.filter(
+      (spot) => spot.municipality === selectedMunicipality
+    );
+  }, [selectedMunicipality, rankedSpots]);
+
+  const totalVotes = useMemo(
+    () => spotsSource.reduce((acc, item) => acc + item.votes, 0),
+    [spotsSource]
   );
 
   return (
@@ -64,31 +76,28 @@ export function DirectorySection({ onOpenRateModal }: DirectorySectionProps) {
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         {/* Directory Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-10 border-b border-[#222227]">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#222227]">
           <div>
-            <div className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-[#00D1FF] mb-3">
-              <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
-              <span>Directorio Verificado · Valle de Aburrá</span>
-            </div>
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-[#00D1FF] mb-2.5">
+              Valle de Aburrá · {spotsSource.length} locales
+            </p>
 
             <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#F5F5F7]">
-              Ranking Oficial Grani Grani
+              Ranking Oficial
             </h2>
 
-            <p className="mt-3 text-sm sm:text-base text-[#86868B] max-w-2xl">
-              Clasificación ponderada a partir de{' '}
-              <span className="text-[#F5F5F7] font-medium">
-                {totalVerifiedPhotos.toLocaleString('es-CO')} fotografías reales
-              </span>{' '}
-              georreferenciadas en Medellín y el área metropolitana.
+            <p className="mt-2.5 text-sm sm:text-base text-[#86868B] max-w-xl">
+              {totalVotes === 0
+                ? 'Marcador en cero. Sé de los primeros en calificar tu granizado Dulce o Michelado con foto real.'
+                : `${totalVotes.toLocaleString('es-CO')} votos reales registrados por la comunidad.`}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {/* Segmented Toggle: Lista / Mapa */}
             <div
               role="group"
-              aria-label="Cambiar vista entre Lista y Mapa"
+              aria-label="Vista Lista o Mapa"
               className="inline-flex items-center p-1 rounded-full bg-[#111114] border border-[#222227]"
             >
               <button
@@ -129,26 +138,60 @@ export function DirectorySection({ onOpenRateModal }: DirectorySectionProps) {
           </div>
         </div>
 
-        {/* Horizontal Filter Pills (Mobile-First Scrollable) */}
-        <div className="mt-7 flex items-center gap-3">
-          <div className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[#86868B] pr-1 shrink-0">
-            <Filter className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span>Municipio:</span>
+        {/* Category Selector (Todos / Dulce / Michelado) + Municipality Pills */}
+        <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Category Switch */}
+          <div className="inline-flex items-center gap-1.5 p-1 rounded-full bg-[#111114] border border-[#222227] self-start">
+            <button
+              type="button"
+              onClick={() => onSelectCategory('all')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                selectedCategory === 'all'
+                  ? 'bg-[#22222A] text-[#F5F5F7]'
+                  : 'text-[#86868B] hover:text-[#F5F5F7]'
+              }`}
+            >
+              Todos
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectCategory('dulce')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                selectedCategory === 'dulce'
+                  ? 'bg-[#FF2E5B]/15 text-[#F5F5F7] border border-[#FF2E5B]/40'
+                  : 'text-[#86868B] hover:text-[#F5F5F7]'
+              }`}
+            >
+              <Cherry className="w-3.5 h-3.5 text-[#FF2E5B]" strokeWidth={1.6} />
+              <span>Dulce</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectCategory('michelado')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                selectedCategory === 'michelado'
+                  ? 'bg-[#00D1FF]/15 text-[#F5F5F7] border border-[#00D1FF]/40'
+                  : 'text-[#86868B] hover:text-[#F5F5F7]'
+              }`}
+            >
+              <Citrus className="w-3.5 h-3.5 text-[#00D1FF]" strokeWidth={1.6} />
+              <span>Michelado</span>
+            </button>
           </div>
 
+          {/* Municipality Horizontal Pills */}
           <div
             role="tablist"
-            aria-label="Filtrar locales por municipio"
+            aria-label="Filtrar por municipio"
             className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 -mx-4 px-4 sm:mx-0 sm:px-0"
           >
             {MUNICIPALITIES.map((municipality) => {
               const isActive = selectedMunicipality === municipality;
               const count =
                 municipality === 'Todos'
-                  ? GRANIZADO_LOCATIONS.length
-                  : GRANIZADO_LOCATIONS.filter(
-                      (s) => s.municipality === municipality
-                    ).length;
+                  ? rankedSpots.length
+                  : rankedSpots.filter((s) => s.municipality === municipality)
+                      .length;
 
               return (
                 <button
@@ -157,7 +200,7 @@ export function DirectorySection({ onOpenRateModal }: DirectorySectionProps) {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setSelectedMunicipality(municipality)}
-                  className={`shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all border ${
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all border ${
                     isActive
                       ? 'bg-[#F5F5F7] text-[#050507] border-[#F5F5F7] font-semibold'
                       : 'bg-[#111114] text-[#86868B] border-[#222227] hover:text-[#F5F5F7] hover:border-[#32323A]'
@@ -190,6 +233,7 @@ export function DirectorySection({ onOpenRateModal }: DirectorySectionProps) {
                 <SpotCard
                   key={spot.id}
                   spot={spot}
+                  activeCategory={selectedCategory}
                   onRateSpot={(spotId) => onOpenRateModal(spotId)}
                 />
               ))}
@@ -197,11 +241,7 @@ export function DirectorySection({ onOpenRateModal }: DirectorySectionProps) {
           ) : (
             <div className="rounded-3xl bg-[#111114] border border-[#222227] p-12 text-center">
               <p className="text-base font-medium text-[#F5F5F7]">
-                Aún no hay locales verificados en {selectedMunicipality}.
-              </p>
-              <p className="mt-1.5 text-xs text-[#86868B]">
-                Sé el primero en registrar un Grani grani con evidencia
-                fotográfica.
+                No hay locales registrados en {selectedMunicipality}.
               </p>
               <button
                 type="button"
@@ -209,7 +249,7 @@ export function DirectorySection({ onOpenRateModal }: DirectorySectionProps) {
                 className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#00D1FF] text-[#050507] text-xs font-semibold"
               >
                 <Camera className="w-3.5 h-3.5" strokeWidth={1.75} />
-                <span>Calificar Grani</span>
+                <span>Sugerir y calificar</span>
               </button>
             </div>
           )}

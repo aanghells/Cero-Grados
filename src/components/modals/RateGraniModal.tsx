@@ -2,30 +2,42 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  BadgeCheck,
   Camera,
-  CheckCircle2,
-  Lock,
+  Check,
+  Cherry,
+  ChevronDown,
+  Citrus,
   Mail,
-  PlusCircle,
+  MapPin,
+  Plus,
   Search,
-  Sparkles,
-  Upload,
+  Star,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { GRANIZADO_LOCATIONS, MUNICIPALITIES } from '@/data/locations';
+import {
+  GraniCategory,
+  MUNICIPALITIES,
+  RankedGraniLocation,
+} from '@/data/locations';
 import { submitVerifiedRating } from '@/lib/repositories/spots-repository';
 import {
   CompressedPhotoResult,
   validateAndCompressPhoto,
 } from '@/lib/utils/image-compression';
-import { SpotMunicipality } from '@/types/granizado';
+import { SpotMetrics, SpotMunicipality } from '@/types/granizado';
 import { GoogleMarkIcon } from './LoginModal';
 
 interface RateGraniModalProps {
   isOpen: boolean;
+  spots: RankedGraniLocation[];
   preselectedSpotId?: string;
+  onRatingCreated?: (update: {
+    spotId: string;
+    category: GraniCategory;
+    metrics: SpotMetrics;
+    photoPreviewUrl: string;
+  }) => void;
   onClose: () => void;
 }
 
@@ -33,57 +45,147 @@ const SPOT_MUNICIPALITIES = MUNICIPALITIES.filter(
   (m): m is SpotMunicipality => m !== 'Todos'
 );
 
+const CRITERIA_LIST: Array<{ key: keyof SpotMetrics; label: string }> = [
+  { key: 'presentacion', label: 'Presentación' },
+  { key: 'sabor', label: 'Mejor Sabor' },
+  { key: 'licor', label: 'Licor' },
+  { key: 'precio', label: 'Precio' },
+  { key: 'atencion', label: 'Atención' },
+];
+
+interface StarRowProps {
+  label: string;
+  value: number;
+  accentColor: string;
+  onChange: (next: number) => void;
+}
+
+function TactileStarRow({
+  label,
+  value,
+  accentColor,
+  onChange,
+}: StarRowProps) {
+  const [hovered, setHovered] = useState<number | null>(null);
+  const displayValue = hovered ?? value;
+
+  return (
+    <div className="flex items-center justify-between py-2.5 px-3.5">
+      <span className="text-[13px] font-medium text-[#F5F5F7]">{label}</span>
+
+      <div className="flex items-center gap-2">
+        <div
+          className="flex items-center"
+          onMouseLeave={() => setHovered(null)}
+          role="radiogroup"
+          aria-label={label}
+        >
+          {[1, 2, 3, 4, 5].map((starNumber) => {
+            const active = starNumber <= displayValue;
+            return (
+              <button
+                key={starNumber}
+                type="button"
+                role="radio"
+                aria-checked={value === starNumber}
+                aria-label={`${starNumber} de 5 en ${label}`}
+                onMouseEnter={() => setHovered(starNumber)}
+                onPointerDown={(e) => {
+                  if (e.pointerType === 'touch') {
+                    onChange(starNumber);
+                  }
+                }}
+                onClick={() => onChange(starNumber)}
+                className="p-1.5 -mx-0.5 focus:outline-none active:scale-90 transition-transform"
+              >
+                <Star
+                  className="w-5 h-5 transition-colors duration-150"
+                  strokeWidth={1.6}
+                  style={{
+                    color: active ? accentColor : '#3A3A44',
+                    fill: active ? accentColor : 'transparent',
+                  }}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        <span className="w-6 text-right font-mono text-xs text-[#86868B] tabular-nums">
+          {value > 0 ? value : '—'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function RateGraniModal({
   isOpen,
+  spots,
   preselectedSpotId,
+  onRatingCreated,
   onClose,
 }: RateGraniModalProps) {
   const { user, signInWithGoogle, signInWithEmail, isLoading: authLoading } =
     useAuth();
 
-  // Inline 1-step Auth Gate state
+  // Inline Auth state
   const [quickEmail, setQuickEmail] = useState('');
   const [quickPassword, setQuickPassword] = useState('');
   const [showEmailFields, setShowEmailFields] = useState(false);
 
-  // Spot selection & search
+  // Location picker state
+  const [isPickerExpanded, setIsPickerExpanded] = useState(!preselectedSpotId);
   const [isSuggestingNew, setIsSuggestingNew] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [spotId, setSpotId] = useState<string>(GRANIZADO_LOCATIONS[0].id);
+  const [spotId, setSpotId] = useState<string>(spots[0]?.id ?? '');
 
-  // Suggested new spot inputs
+  // New location fields
   const [newSpotName, setNewSpotName] = useState('');
   const [newSpotMunicipality, setNewSpotMunicipality] =
     useState<SpotMunicipality>('Medellín');
   const [newSpotAddress, setNewSpotAddress] = useState('');
 
-  // Metrics (1.0 to 5.0)
-  const [liquorLevel, setLiquorLevel] = useState<number>(4.6);
-  const [iceTexture, setIceTexture] = useState<number>(4.8);
-  const [valueForMoney, setValueForMoney] = useState<number>(4.6);
+  // Step 1: Category ('dulce' | 'michelado')
+  const [category, setCategory] = useState<GraniCategory | null>(null);
 
-  // Comment (max 240 chars) & Compressed Photo
-  const [comment, setComment] = useState<string>('');
+  // Step 2: 5 Tactile Star Ratings (1 to 5)
+  const [metrics, setMetrics] = useState<SpotMetrics>({
+    presentacion: 0,
+    sabor: 0,
+    licor: 0,
+    precio: 0,
+    atencion: 0,
+  });
+
+  // Step 3: Real Photo
   const [compressedPhoto, setCompressedPhoto] =
     useState<CompressedPhotoResult | null>(null);
   const [originalFileName, setOriginalFileName] = useState<string>('');
   const [isCompressing, setIsCompressing] = useState<boolean>(false);
 
-  // Submission status
+  // Step 4: Optional short comment (max 140 chars)
+  const [comment, setComment] = useState<string>('');
+
+  // Status
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [receipt, setReceipt] = useState<{
-    verificationId: string;
-    compressedSizeKb: number;
-    spotName: string;
-  } | null>(null);
+  const [submittedSpotName, setSubmittedSpotName] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     if (preselectedSpotId) {
       setSpotId(preselectedSpotId);
       setIsSuggestingNew(false);
+      setIsPickerExpanded(false);
+    } else {
+      setIsPickerExpanded(true);
+      if (!spotId && spots[0]) {
+        setSpotId(spots[0].id);
+      }
     }
-  }, [preselectedSpotId]);
+  }, [preselectedSpotId, isOpen, spotId, spots]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -94,30 +196,26 @@ export function RateGraniModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  useEffect(() => {
-    return () => {
-      if (compressedPhoto?.previewUrl) {
-        URL.revokeObjectURL(compressedPhoto.previewUrl);
-      }
-    };
-  }, [compressedPhoto]);
-
   const matchingSpots = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return GRANIZADO_LOCATIONS;
-    return GRANIZADO_LOCATIONS.filter(
+    if (!q) return spots;
+    return spots.filter(
       (loc) =>
         loc.name.toLowerCase().includes(q) ||
         loc.municipality.toLowerCase().includes(q) ||
-        loc.neighborhood.toLowerCase().includes(q) ||
-        loc.address.toLowerCase().includes(q)
+        loc.zone.toLowerCase().includes(q)
     );
-  }, [searchQuery]);
+  }, [searchQuery, spots]);
 
   if (!isOpen) return null;
 
-  const selectedSpot =
-    GRANIZADO_LOCATIONS.find((s) => s.id === spotId) ?? GRANIZADO_LOCATIONS[0];
+  const selectedSpot = spots.find((s) => s.id === spotId) ?? spots[0];
+  const starAccent = category === 'dulce' ? '#FF2E5B' : '#00D1FF';
+
+  const handleMetricChange = (key: keyof SpotMetrics, val: number) => {
+    setErrorMessage(null);
+    setMetrics((prev) => ({ ...prev, [key]: val }));
+  };
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -128,16 +226,13 @@ export function RateGraniModal({
 
     try {
       const result = await validateAndCompressPhoto(file);
-      if (compressedPhoto?.previewUrl) {
-        URL.revokeObjectURL(compressedPhoto.previewUrl);
-      }
       setCompressedPhoto(result);
       setOriginalFileName(file.name);
     } catch (err) {
       setErrorMessage(
         err instanceof Error
           ? err.message
-          : 'No fue posible validar ni comprimir la fotografía.'
+          : 'No pudimos procesar esa foto. Intenta con otra imagen.'
       );
     } finally {
       setIsCompressing(false);
@@ -146,11 +241,16 @@ export function RateGraniModal({
   };
 
   const resetAndClose = () => {
-    setReceipt(null);
+    setSubmittedSpotName(null);
     setErrorMessage(null);
-    if (compressedPhoto?.previewUrl) {
-      URL.revokeObjectURL(compressedPhoto.previewUrl);
-    }
+    setCategory(null);
+    setMetrics({
+      presentacion: 0,
+      sabor: 0,
+      licor: 0,
+      precio: 0,
+      atencion: 0,
+    });
     setCompressedPhoto(null);
     setOriginalFileName('');
     setComment('');
@@ -165,34 +265,40 @@ export function RateGraniModal({
     e.preventDefault();
     setErrorMessage(null);
     if (!quickPassword || quickPassword.length < 6) {
-      setErrorMessage('Ingresa una contraseña de al menos 6 caracteres.');
+      setErrorMessage('Usa una contraseña de al menos 6 caracteres.');
       return;
     }
     try {
       await signInWithEmail(quickEmail, quickPassword);
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'No se pudo autenticar.'
+        err instanceof Error ? err.message : 'No se pudo iniciar sesión.'
       );
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) {
-      setErrorMessage('Inicia sesión para respaldar tu calificación.');
+    if (!user) return;
+
+    if (isSuggestingNew && !newSpotName.trim()) {
+      setErrorMessage('Escribe el nombre del local.');
       return;
     }
 
-    if (isSuggestingNew && !newSpotName.trim()) {
-      setErrorMessage('Escribe el nombre del nuevo local sugerido.');
+    if (!category) {
+      setErrorMessage('Elige si probaste un granizado Dulce o Michelado.');
+      return;
+    }
+
+    const missingCriterion = CRITERIA_LIST.find((c) => metrics[c.key] === 0);
+    if (missingCriterion) {
+      setErrorMessage(`Falta calificar ${missingCriterion.label}.`);
       return;
     }
 
     if (!compressedPhoto) {
-      setErrorMessage(
-        'La fotografía 100% real es obligatoria para registrar un voto verificado.'
-      );
+      setErrorMessage('Sube una foto real de tu granizado para publicar.');
       return;
     }
 
@@ -211,18 +317,15 @@ export function RateGraniModal({
         spotId: isSuggestingNew ? 'new-suggestion' : selectedSpot.id,
         spotName: targetSpotName,
         municipality: targetMunicipality,
+        category,
         suggestedSpot: isSuggestingNew
           ? {
               name: newSpotName.trim(),
               municipality: newSpotMunicipality,
-              address: newSpotAddress.trim() || 'Dirección pendiente de validación',
+              address: newSpotAddress.trim() || 'Por confirmar',
             }
           : undefined,
-        metrics: {
-          liquorLevel,
-          iceTexture,
-          valueForMoney,
-        },
+        metrics,
         comment: comment.trim(),
         compressedPhotoBlob: compressedPhoto.blob,
         originalFileName,
@@ -231,15 +334,19 @@ export function RateGraniModal({
       });
 
       if (result.ok) {
-        setReceipt({
-          verificationId: result.verificationId,
-          compressedSizeKb: result.compressedSizeKb,
-          spotName: targetSpotName,
-        });
+        if (!isSuggestingNew && onRatingCreated) {
+          onRatingCreated({
+            spotId: selectedSpot.id,
+            category,
+            metrics,
+            photoPreviewUrl: compressedPhoto.previewUrl,
+          });
+        }
+        setSubmittedSpotName(targetSpotName);
       }
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : 'No se pudo enviar la reseña.'
+        err instanceof Error ? err.message : 'No se pudo guardar tu voto.'
       );
     } finally {
       setIsSubmitting(false);
@@ -253,42 +360,35 @@ export function RateGraniModal({
       aria-labelledby="rate-modal-title"
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#050507]/85 backdrop-blur-md"
     >
-      <div className="w-full sm:max-w-lg max-h-[92svh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111114] border border-[#222227] p-6 sm:p-7">
-        {/* Modal Header */}
-        <div className="flex items-start justify-between gap-4 pb-5 border-b border-[#222227]">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.15em] text-[#00D1FF] mb-1">
-              <BadgeCheck className="w-3.5 h-3.5" strokeWidth={1.75} />
-              <span>Protocolo Cero Reseñas Falsas</span>
-            </div>
-            <h3
-              id="rate-modal-title"
-              className="text-xl font-semibold tracking-tight text-[#F5F5F7]"
-            >
-              Calificar Grani Grani
-            </h3>
-          </div>
+      <div className="w-full sm:max-w-md max-h-[92svh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#111114] border border-[#222227] p-5 sm:p-6">
+        {/* Clean Minimal Header */}
+        <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#222227]">
+          <h3
+            id="rate-modal-title"
+            className="text-lg font-semibold tracking-tight text-[#F5F5F7]"
+          >
+            Calificar Grani
+          </h3>
 
           <button
             type="button"
             onClick={resetAndClose}
-            className="p-2 rounded-full bg-[#050507] border border-[#222227] text-[#86868B] hover:text-[#F5F5F7] transition-colors"
-            aria-label="Cerrar modal"
+            className="p-1.5 rounded-full bg-[#18181D] border border-[#222227] text-[#86868B] hover:text-[#F5F5F7] transition-colors"
+            aria-label="Cerrar"
           >
             <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
 
-        {/* STEP A: ONE-STEP AUTHENTICATION GATE WHEN LOGGED OUT */}
+        {/* Auth Gate (1 step) */}
         {!user ? (
-          <div className="py-6 space-y-5">
-            <div className="p-4 rounded-2xl bg-[#050507] border border-[#222227]">
+          <div className="py-6 space-y-4">
+            <div>
               <p className="text-sm font-medium text-[#F5F5F7]">
-                Autentícate en un solo paso antes de calificar
+                Inicia sesión para votar
               </p>
               <p className="mt-1 text-xs text-[#86868B] leading-relaxed">
-                Para garantizar transparencia en el Valle de Aburrá, cada
-                fotografía verificada queda asociada a una cuenta real.
+                Así evitamos votos repetidos y mantenemos el ranking real.
               </p>
             </div>
 
@@ -299,7 +399,7 @@ export function RateGraniModal({
                 setErrorMessage(null);
                 await signInWithGoogle();
               }}
-              className="w-full inline-flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-xl bg-[#F5F5F7] hover:bg-white disabled:opacity-50 text-[#050507] text-sm font-semibold tracking-tight transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl bg-[#F5F5F7] hover:bg-white disabled:opacity-50 text-[#050507] text-sm font-semibold tracking-tight transition-colors"
             >
               <span className="p-1 rounded-full bg-[#050507]">
                 <GoogleMarkIcon />
@@ -311,15 +411,15 @@ export function RateGraniModal({
               <button
                 type="button"
                 onClick={() => setShowEmailFields(true)}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#18181D] hover:bg-[#222229] border border-[#222227] text-xs font-medium text-[#F5F5F7] transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#18181D] hover:bg-[#202027] border border-[#222227] text-xs font-medium text-[#F5F5F7] transition-colors"
               >
                 <Mail className="w-3.5 h-3.5 text-[#86868B]" strokeWidth={1.5} />
-                <span>Continuar con correo electrónico</span>
+                <span>Usar correo electrónico</span>
               </button>
             ) : (
               <form
                 onSubmit={handleInlineEmailAuth}
-                className="space-y-3 pt-2 border-t border-[#222227]"
+                className="space-y-2.5 pt-2 border-t border-[#222227]"
               >
                 <input
                   type="email"
@@ -335,7 +435,7 @@ export function RateGraniModal({
                   minLength={6}
                   value={quickPassword}
                   onChange={(e) => setQuickPassword(e.target.value)}
-                  placeholder="Contraseña (mín. 6 caracteres)"
+                  placeholder="Contraseña"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#050507] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
                 />
                 <button
@@ -343,255 +443,284 @@ export function RateGraniModal({
                   disabled={authLoading}
                   className="w-full py-2.5 rounded-xl bg-[#00D1FF] text-[#050507] text-xs font-semibold"
                 >
-                  {authLoading ? 'Verificando...' : 'Acceder y continuar'}
+                  {authLoading ? 'Entrando...' : 'Entrar'}
                 </button>
               </form>
             )}
 
             {errorMessage && (
-              <p className="text-xs text-[#FF2E5B] bg-[#FF2E5B]/10 border border-[#FF2E5B]/30 rounded-xl px-3.5 py-2">
-                {errorMessage}
-              </p>
+              <p className="text-xs text-[#FF2E5B]">{errorMessage}</p>
             )}
-
-            <p className="flex items-center justify-center gap-1.5 text-[11px] text-[#86868B]">
-              <Lock className="w-3 h-3" strokeWidth={1.5} />
-              <span>AWS Cognito Identity · Sesión cifrada</span>
-            </p>
           </div>
-        ) : receipt ? (
-          /* STEP C: SUBMISSION RECEIPT */
+        ) : submittedSpotName ? (
+          /* Clean Confirmation */
           <div className="py-8 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-[#00D1FF]/10 border border-[#00D1FF]/35 flex items-center justify-center mx-auto text-[#00D1FF]">
-              <CheckCircle2 className="w-6 h-6" strokeWidth={1.5} />
+            <div className="w-11 h-11 rounded-full bg-[#00D1FF]/12 border border-[#00D1FF]/40 flex items-center justify-center mx-auto text-[#00D1FF]">
+              <Check className="w-5 h-5" strokeWidth={2} />
             </div>
-            <h4 className="text-lg font-semibold tracking-tight text-[#F5F5F7]">
-              Evidencia verificada y comprimida
-            </h4>
-            <p className="text-xs sm:text-sm text-[#86868B] max-w-sm mx-auto leading-relaxed">
-              Tu reseña para{' '}
-              <span className="text-[#F5F5F7] font-medium">
-                {receipt.spotName}
-              </span>{' '}
-              quedó lista para sincronizarse con S3 ({receipt.compressedSizeKb}{' '}
-              KB WebP).
-            </p>
-            <div className="inline-block px-3.5 py-1.5 rounded-full bg-[#050507] border border-[#222227] font-mono text-xs text-[#00D1FF]">
-              ID: {receipt.verificationId}
+            <div>
+              <h4 className="text-base font-semibold text-[#F5F5F7]">
+                Voto publicado
+              </h4>
+              <p className="mt-1 text-xs text-[#86868B]">
+                Tu calificación en{' '}
+                <span className="text-[#F5F5F7] font-medium">
+                  {submittedSpotName}
+                </span>{' '}
+                ya suma en el ranking.
+              </p>
             </div>
-            <div className="pt-3">
-              <button
-                type="button"
-                onClick={resetAndClose}
-                className="w-full py-3 rounded-xl bg-[#F5F5F7] text-[#050507] text-xs font-semibold"
-              >
-                Volver al Directorio
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={resetAndClose}
+              className="w-full py-3 rounded-xl bg-[#F5F5F7] text-[#050507] text-xs font-semibold"
+            >
+              Listo
+            </button>
           </div>
         ) : (
-          /* STEP B: AUTHENTICATED RATING FORM */
-          <form onSubmit={handleSubmit} className="mt-5 space-y-5">
-            {/* Active Authenticated User Pill */}
-            <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#050507] border border-[#222227] text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-6 h-6 rounded-full bg-[#00D1FF]/15 border border-[#00D1FF]/40 text-[#00D1FF] font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
-                  {user.initials}
-                </span>
-                <span className="text-[#F5F5F7] font-medium truncate">
-                  {user.name}
-                </span>
-                <span className="text-[#86868B] truncate hidden sm:inline">
-                  ({user.email})
-                </span>
-              </div>
-              <span className="text-[10px] font-mono text-[#00D1FF] shrink-0">
-                VERIFICADO
-              </span>
-            </div>
-
-            {/* Spot Search Selector + Suggest New Spot Toggle */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-medium text-[#86868B]">
-                  {isSuggestingNew
-                    ? 'Sugerir un local nuevo'
-                    : 'Selecciona o busca el local'}
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => setIsSuggestingNew((prev) => !prev)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#00D1FF] hover:underline"
-                >
-                  <PlusCircle className="w-3.5 h-3.5" strokeWidth={1.6} />
-                  <span>
-                    {isSuggestingNew
-                      ? 'Elegir local existente'
-                      : 'Sugerir un local nuevo'}
-                  </span>
-                </button>
-              </div>
-
-              {isSuggestingNew ? (
-                <div className="p-3.5 rounded-2xl bg-[#050507] border border-[#222227] space-y-3">
-                  <input
-                    type="text"
-                    required
-                    value={newSpotName}
-                    onChange={(e) => setNewSpotName(e.target.value)}
-                    placeholder="Nombre del local (ej. Granizados El Parque)"
-                    className="w-full px-3 py-2 rounded-xl bg-[#111114] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
-                  />
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <select
-                      value={newSpotMunicipality}
-                      onChange={(e) =>
-                        setNewSpotMunicipality(
-                          e.target.value as SpotMunicipality
-                        )
-                      }
-                      className="w-full px-3 py-2 rounded-xl bg-[#111114] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
-                    >
-                      {SPOT_MUNICIPALITIES.map((mun) => (
-                        <option key={mun} value={mun}>
-                          {mun}
-                        </option>
-                      ))}
-                    </select>
-
-                    <input
-                      type="text"
-                      value={newSpotAddress}
-                      onChange={(e) => setNewSpotAddress(e.target.value)}
-                      placeholder="Barrio o dirección aproximada"
-                      className="w-full px-3 py-2 rounded-xl bg-[#111114] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
+          /* 4-Step Tactile Voting Flow */
+          <form onSubmit={handleSubmit} className="mt-4 space-y-5">
+            {/* Compact Location Bar */}
+            <div>
+              {!isPickerExpanded && !isSuggestingNew ? (
+                <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-[#222227]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <MapPin
+                      className="w-3.5 h-3.5 text-[#00D1FF] shrink-0"
+                      strokeWidth={1.6}
                     />
+                    <div className="truncate">
+                      <span className="text-xs font-medium text-[#F5F5F7]">
+                        {selectedSpot.name}
+                      </span>
+                      <span className="text-xs text-[#86868B] ml-1.5">
+                        · {selectedSpot.municipality}
+                      </span>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsPickerExpanded(true)}
+                    className="inline-flex items-center gap-1 text-xs text-[#86868B] hover:text-[#F5F5F7] shrink-0 ml-2"
+                  >
+                    <span>Cambiar</span>
+                    <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  </button>
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {/* Search input */}
-                  <div className="relative">
-                    <Search
-                      className="w-3.5 h-3.5 text-[#86868B] absolute left-3.5 top-1/2 -translate-y-1/2"
-                      strokeWidth={1.5}
-                    />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Buscar por nombre, barrio o municipio..."
-                      className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-[#050507] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7] placeholder:text-[#86868B]/60"
-                    />
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-[#86868B]">
+                      {isSuggestingNew ? 'Nuevo local' : '¿Dónde lo probaste?'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsSuggestingNew((p) => !p)}
+                      className="inline-flex items-center gap-1 text-xs text-[#00D1FF] hover:underline"
+                    >
+                      <Plus className="w-3.5 h-3.5" strokeWidth={1.6} />
+                      <span>
+                        {isSuggestingNew
+                          ? 'Elegir de la lista'
+                          : 'No está en la lista'}
+                      </span>
+                    </button>
                   </div>
 
-                  {/* Filtered Selectable List */}
-                  <div className="max-h-36 overflow-y-auto rounded-xl bg-[#050507] border border-[#222227] divide-y divide-[#222227]/60">
-                    {matchingSpots.length > 0 ? (
-                      matchingSpots.map((spot) => {
-                        const isSelected = spot.id === spotId;
-                        return (
-                          <button
-                            key={spot.id}
-                            type="button"
-                            onClick={() => setSpotId(spot.id)}
-                            className={`w-full px-3.5 py-2 text-left flex items-center justify-between text-xs transition-colors ${
-                              isSelected
-                                ? 'bg-[#00D1FF]/12 text-[#F5F5F7]'
-                                : 'text-[#86868B] hover:bg-[#111114] hover:text-[#F5F5F7]'
-                            }`}
-                          >
-                            <span className="truncate pr-2">
-                              <span className="font-mono text-[#00D1FF] mr-2">
-                                #{spot.rank}
-                              </span>
-                              <span className="font-medium text-[#F5F5F7]">
+                  {isSuggestingNew ? (
+                    <div className="space-y-2 p-3 rounded-xl bg-[#0A0A0D] border border-[#222227]">
+                      <input
+                        type="text"
+                        required
+                        value={newSpotName}
+                        onChange={(e) => setNewSpotName(e.target.value)}
+                        placeholder="Nombre del local"
+                        className="w-full px-3 py-2 rounded-lg bg-[#111114] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={newSpotMunicipality}
+                          onChange={(e) =>
+                            setNewSpotMunicipality(
+                              e.target.value as SpotMunicipality
+                            )
+                          }
+                          className="w-full px-2.5 py-2 rounded-lg bg-[#111114] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
+                        >
+                          {SPOT_MUNICIPALITIES.map((mun) => (
+                            <option key={mun} value={mun}>
+                              {mun}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          value={newSpotAddress}
+                          onChange={(e) => setNewSpotAddress(e.target.value)}
+                          placeholder="Barrio / sector"
+                          className="w-full px-3 py-2 rounded-lg bg-[#111114] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="relative">
+                        <Search
+                          className="w-3.5 h-3.5 text-[#86868B] absolute left-3 top-1/2 -translate-y-1/2"
+                          strokeWidth={1.5}
+                        />
+                        <input
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Buscar local o municipio..."
+                          className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#0A0A0D] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
+                        />
+                      </div>
+                      <div className="max-h-32 overflow-y-auto rounded-xl bg-[#0A0A0D] border border-[#222227] divide-y divide-[#1A1A20]">
+                        {matchingSpots.map((spot) => {
+                          const isSelected = spot.id === spotId;
+                          return (
+                            <button
+                              key={spot.id}
+                              type="button"
+                              onClick={() => {
+                                setSpotId(spot.id);
+                                setIsPickerExpanded(false);
+                              }}
+                              className={`w-full px-3 py-2 text-left flex items-center justify-between text-xs transition-colors ${
+                                isSelected
+                                  ? 'bg-[#18181F] text-[#F5F5F7]'
+                                  : 'text-[#86868B] hover:bg-[#141419] hover:text-[#F5F5F7]'
+                              }`}
+                            >
+                              <span className="font-medium text-[#F5F5F7] truncate pr-2">
                                 {spot.name}
                               </span>
-                            </span>
-                            <span className="text-[11px] text-[#86868B] shrink-0">
-                              {spot.municipality}
-                            </span>
-                          </button>
-                        );
-                      })
-                    ) : (
-                      <div className="p-3 text-center text-xs text-[#86868B]">
-                        No encontramos ese local.{' '}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNewSpotName(searchQuery);
-                            setIsSuggestingNew(true);
-                          }}
-                          className="text-[#00D1FF] underline"
-                        >
-                          Sugerirlo aquí
-                        </button>
+                              <span className="text-[11px] text-[#86868B] shrink-0">
+                                {spot.municipality}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
 
-            {/* Mandatory Real Photo Upload + Client Validation & Browser Compression */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-[#86868B]">
-                  Foto 100% Real (JPG, PNG o WebP · Obligatoria)
-                </span>
-                {compressedPhoto && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#00D1FF]">
-                    <Sparkles className="w-3 h-3" strokeWidth={1.5} />
-                    {compressedPhoto.originalSizeKb}KB →{' '}
-                    {compressedPhoto.compressedSizeKb}KB WebP
-                  </span>
-                )}
-              </div>
+            {/* PASO 1: ¿Qué probaste? (Dulce vs Michelado) */}
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-[#86868B]">
+                ¿Qué probaste?
+              </span>
 
-              <label className="group relative flex flex-col items-center justify-center w-full h-44 rounded-2xl bg-[#050507] border border-dashed border-[#222227] hover:border-[#00D1FF]/60 cursor-pointer overflow-hidden transition-colors">
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategory('dulce');
+                    setErrorMessage(null);
+                  }}
+                  className={`flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl border text-sm font-semibold tracking-tight transition-all active:scale-[0.98] ${
+                    category === 'dulce'
+                      ? 'bg-[#FF2E5B]/12 border-[#FF2E5B] text-[#F5F5F7]'
+                      : 'bg-[#0A0A0D] border-[#222227] text-[#86868B] hover:text-[#F5F5F7] hover:border-[#32323A]'
+                  }`}
+                >
+                  <Cherry
+                    className={`w-4 h-4 ${
+                      category === 'dulce'
+                        ? 'text-[#FF2E5B]'
+                        : 'text-[#86868B]'
+                    }`}
+                    strokeWidth={1.75}
+                  />
+                  <span>Dulce</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategory('michelado');
+                    setErrorMessage(null);
+                  }}
+                  className={`flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl border text-sm font-semibold tracking-tight transition-all active:scale-[0.98] ${
+                    category === 'michelado'
+                      ? 'bg-[#00D1FF]/12 border-[#00D1FF] text-[#F5F5F7]'
+                      : 'bg-[#0A0A0D] border-[#222227] text-[#86868B] hover:text-[#F5F5F7] hover:border-[#32323A]'
+                  }`}
+                >
+                  <Citrus
+                    className={`w-4 h-4 ${
+                      category === 'michelado'
+                        ? 'text-[#00D1FF]'
+                        : 'text-[#86868B]'
+                    }`}
+                    strokeWidth={1.75}
+                  />
+                  <span>Michelado</span>
+                </button>
+              </div>
+            </div>
+
+            {/* PASO 2: 5 Tactile Star Ratings */}
+            <div className="rounded-2xl bg-[#0A0A0D] border border-[#222227] divide-y divide-[#1A1A20]">
+              {CRITERIA_LIST.map((item) => (
+                <TactileStarRow
+                  key={item.key}
+                  label={item.label}
+                  value={metrics[item.key]}
+                  accentColor={starAccent}
+                  onChange={(val) => handleMetricChange(item.key, val)}
+                />
+              ))}
+            </div>
+
+            {/* PASO 3: Subir tu foto real */}
+            <div>
+              <label className="group block cursor-pointer">
                 {isCompressing ? (
-                  <div className="flex flex-col items-center text-center px-4">
-                    <span className="w-5 h-5 rounded-full border-2 border-[#00D1FF] border-t-transparent animate-spin mb-2" />
-                    <span className="text-xs text-[#F5F5F7]">
-                      Validando y comprimiendo para AWS S3...
-                    </span>
+                  <div className="w-full py-4 px-4 rounded-2xl bg-[#0A0A0D] border border-[#222227] flex items-center justify-center gap-2.5 text-xs text-[#86868B]">
+                    <span className="w-4 h-4 rounded-full border-2 border-[#00D1FF] border-t-transparent animate-spin" />
+                    <span>Procesando foto...</span>
                   </div>
                 ) : compressedPhoto ? (
-                  <>
-                    <img
-                      src={compressedPhoto.previewUrl}
-                      alt="Vista previa comprimida"
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#111114] via-[#111114]/50 to-transparent flex items-end justify-between px-3.5 pb-2.5">
-                      <span className="text-[11px] font-mono text-[#F5F5F7]">
-                        {compressedPhoto.width}×{compressedPhoto.height}px · Lista
-                        para S3
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] text-[#00D1FF] font-medium">
-                        <Camera className="w-3 h-3" strokeWidth={1.5} />
-                        Cambiar
-                      </span>
+                  <div className="flex items-center justify-between p-2.5 pr-4 rounded-2xl bg-[#0A0A0D] border border-[#222227] hover:border-[#32323A] transition-colors">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={compressedPhoto.previewUrl}
+                        alt="Tu foto"
+                        className="w-12 h-12 rounded-xl object-cover border border-[#222227]"
+                      />
+                      <div className="text-left">
+                        <p className="text-xs font-medium text-[#F5F5F7]">
+                          Foto real cargada
+                        </p>
+                        <p className="text-[11px] text-[#86868B]">
+                          Toca para cambiarla
+                        </p>
+                      </div>
                     </div>
-                  </>
-                ) : (
-                  <div className="flex flex-col items-center text-center px-4">
-                    <Upload
-                      className="w-5 h-5 text-[#00D1FF] mb-2"
-                      strokeWidth={1.5}
+                    <Camera
+                      className="w-4 h-4 text-[#00D1FF]"
+                      strokeWidth={1.6}
                     />
-                    <span className="text-xs font-medium text-[#F5F5F7]">
-                      Tomar foto real o elegir archivo
-                    </span>
-                    <span className="mt-1 text-[11px] text-[#86868B]">
-                      Compresión automática WebP en cliente · Mín. 240×240px
+                  </div>
+                ) : (
+                  <div className="w-full py-3.5 px-4 rounded-2xl bg-[#18181E] hover:bg-[#1F1F27] active:scale-[0.99] border border-[#2A2A33] flex items-center justify-center gap-2.5 transition-all">
+                    <Camera
+                      className="w-4 h-4 text-[#00D1FF]"
+                      strokeWidth={1.75}
+                    />
+                    <span className="text-sm font-medium text-[#F5F5F7]">
+                      Subir foto real
                     </span>
                   </div>
                 )}
+
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -602,114 +731,45 @@ export function RateGraniModal({
               </label>
             </div>
 
-            {/* 3 Interactive Metric Sliders (1 to 5) */}
-            <div className="space-y-3.5 p-4 rounded-2xl bg-[#050507] border border-[#222227]">
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-[#86868B]">Nivel de Licor</span>
-                  <span className="font-mono text-[#FF2E5B] font-semibold">
-                    {liquorLevel.toFixed(1)} / 5.0
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={5}
-                  step={0.1}
-                  value={liquorLevel}
-                  onChange={(e) => setLiquorLevel(parseFloat(e.target.value))}
-                  className="w-full accent-[#FF2E5B] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-[#86868B]">Textura del Hielo</span>
-                  <span className="font-mono text-[#00D1FF] font-semibold">
-                    {iceTexture.toFixed(1)} / 5.0
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={5}
-                  step={0.1}
-                  value={iceTexture}
-                  onChange={(e) => setIceTexture(parseFloat(e.target.value))}
-                  className="w-full accent-[#00D1FF] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-[#86868B]">Precio / Calidad</span>
-                  <span className="font-mono text-[#F5F5F7] font-semibold">
-                    {valueForMoney.toFixed(1)} / 5.0
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={5}
-                  step={0.1}
-                  value={valueForMoney}
-                  onChange={(e) => setValueForMoney(parseFloat(e.target.value))}
-                  className="w-full accent-[#F5F5F7] cursor-pointer"
-                />
-              </div>
-            </div>
-
-            {/* Short Comment (max 240 characters) */}
+            {/* PASO 4: Comentario opcional (máx. 140 caracteres) */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label
-                  htmlFor="review-comment"
-                  className="text-xs font-medium text-[#86868B]"
+                  htmlFor="short-comment"
+                  className="text-xs text-[#86868B]"
                 >
-                  Comentario corto
+                  Comentario (opcional)
                 </label>
                 <span
-                  className={`text-[11px] font-mono ${
-                    comment.length >= 230 ? 'text-[#FF2E5B]' : 'text-[#86868B]'
+                  className={`text-[11px] font-mono tabular-nums ${
+                    comment.length >= 130 ? 'text-[#FF2E5B]' : 'text-[#86868B]/70'
                   }`}
                 >
-                  {comment.length} / 240
+                  {comment.length}/140
                 </span>
               </div>
               <textarea
-                id="review-comment"
+                id="short-comment"
                 rows={2}
-                maxLength={240}
+                maxLength={140}
                 value={comment}
-                onChange={(e) => setComment(e.target.value.slice(0, 240))}
-                placeholder="Describe el sabor pedido, punto de escarcha y atención..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#050507] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7] placeholder:text-[#86868B]/50 resize-none"
+                onChange={(e) => setComment(e.target.value.slice(0, 140))}
+                placeholder="¿Qué sabor pediste y qué tal estuvo?"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7] placeholder:text-[#86868B]/50 resize-none"
               />
             </div>
 
             {errorMessage && (
-              <p className="text-xs text-[#FF2E5B] bg-[#FF2E5B]/10 border border-[#FF2E5B]/30 rounded-xl px-3.5 py-2.5">
-                {errorMessage}
-              </p>
+              <p className="text-xs text-[#FF2E5B] px-1">{errorMessage}</p>
             )}
 
-            {/* Submit */}
-            <div className="pt-1 space-y-3">
-              <button
-                type="submit"
-                disabled={isSubmitting || isCompressing}
-                className="w-full py-3.5 rounded-xl bg-[#00D1FF] hover:bg-[#1AD6FF] disabled:opacity-50 text-[#050507] text-sm font-semibold tracking-tight transition-colors"
-              >
-                {isSubmitting
-                  ? 'Subiendo reseña verificada...'
-                  : 'Publicar Calificación Verificada'}
-              </button>
-
-              <p className="flex items-center justify-center gap-1.5 text-[11px] text-[#86868B]">
-                <Lock className="w-3 h-3 text-[#86868B]" strokeWidth={1.5} />
-                <span>Listo para AWS Amplify Gen 2 (Cognito + S3 + DynamoDB)</span>
-              </p>
-            </div>
+            <button
+              type="submit"
+              disabled={isSubmitting || isCompressing}
+              className="w-full py-3.5 rounded-2xl bg-[#00D1FF] hover:bg-[#1AD6FF] active:scale-[0.99] disabled:opacity-50 text-[#050507] text-sm font-semibold tracking-tight transition-all"
+            >
+              {isSubmitting ? 'Publicando...' : 'Publicar voto'}
+            </button>
           </form>
         )}
       </div>
