@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from 'next';
+import { CeroPlatformProvider } from '@/context/CeroPlatformContext';
 import 'leaflet/dist/leaflet.css';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Cero Grados — El ranking real de Grani grani del Valle de Aburrá',
+  title: 'Cero Grados — El Ranking Más Chimba De Granizados En El Valle De Aburrá',
   description:
-    'Plataforma verificada con evidencia fotográfica 100% real para rankear los mejores granizados de Medellín, Envigado, Sabaneta, Bello, Itagüí y Caldas.',
+    'Votos reales con foto instantánea para encontrar los mejores granizados dulces y michelados de Medellín y el Valle de Aburrá.',
 };
 
 export const viewport: Viewport = {
@@ -34,7 +35,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans bg-[#050507] text-[#F5F5F7] antialiased min-h-screen">
-        {children}
+        <CeroPlatformProvider>{children}</CeroPlatformProvider>
       </body>
     </html>
   );

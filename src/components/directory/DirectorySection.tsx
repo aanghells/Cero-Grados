@@ -88,8 +88,8 @@ export function DirectorySection({
 
             <p className="mt-2.5 text-sm sm:text-base text-[#86868B] max-w-xl">
               {totalVotes === 0
-                ? 'Marcador en cero. Sé de los primeros en calificar tu granizado Dulce o Michelado con foto real.'
-                : `${totalVotes.toLocaleString('es-CO')} votos reales registrados por la comunidad.`}
+                ? 'Marcador en cero. Monta tu foto y estrena el ranking en Dulce o Michelado.'
+                : `${totalVotes.toLocaleString('es-CO')} votos reales con foto en todo el Valle de Aburrá.`}
             </p>
           </div>
 
@@ -130,10 +130,10 @@ export function DirectorySection({
             <button
               type="button"
               onClick={() => onOpenRateModal()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#00D1FF] hover:bg-[#1AD6FF] text-[#050507] text-xs sm:text-sm font-semibold tracking-tight transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#00D1FF] hover:bg-[#1AD6FF] text-[#050507] text-xs sm:text-sm font-extrabold tracking-tight shadow-[0_0_18px_rgba(0,209,255,0.28)] transition-all"
             >
-              <Camera className="w-4 h-4" strokeWidth={1.75} />
-              <span>Calificar Grani</span>
+              <Camera className="w-4 h-4" strokeWidth={1.9} />
+              <span>VOTA YA!</span>
             </button>
           </div>
         </div>
@@ -246,10 +246,10 @@ export function DirectorySection({
               <button
                 type="button"
                 onClick={() => onOpenRateModal()}
-                className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#00D1FF] text-[#050507] text-xs font-semibold"
+                className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#00D1FF] text-[#050507] text-xs font-extrabold"
               >
-                <Camera className="w-3.5 h-3.5" strokeWidth={1.75} />
-                <span>Sugerir y calificar</span>
+                <Camera className="w-3.5 h-3.5" strokeWidth={1.9} />
+                <span>VOTA YA!</span>
               </button>
             </div>
           )}

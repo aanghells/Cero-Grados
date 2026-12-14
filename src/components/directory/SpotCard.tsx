@@ -244,11 +244,11 @@ export function SpotCard({
           <button
             type="button"
             onClick={() => onRateSpot(spot.id)}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#050507] hover:border-[#00D1FF]/60 border border-[#222227] text-xs font-medium text-[#00D1FF] transition-colors"
-            aria-label={`Calificar ${spot.name}`}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#050507] hover:border-[#00D1FF]/70 border border-[#222227] text-xs font-bold text-[#00D1FF] transition-colors"
+            aria-label={`Votar por ${spot.name}`}
           >
-            <Camera className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span>Calificar</span>
+            <Camera className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <span>VOTA YA!</span>
           </button>
         </div>
       </div>

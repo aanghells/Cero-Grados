@@ -4,6 +4,7 @@
  * rows satisfy `Record<string, unknown>` in `GenericSchema`).
  */
 export type ReviewCategory = 'DULCE' | 'MICHELADO';
+export type ReactionType = 'que_chimba' | 'esta_suave';
 
 export type ReviewRow = {
   id: string | number;
@@ -57,6 +58,22 @@ export type SpotSuggestionInsert = {
   created_at?: string;
 };
 
+export type ReviewReactionRow = {
+  id: number | string;
+  review_id: string;
+  user_id: string;
+  reaction_type: ReactionType;
+  created_at: string;
+};
+
+export type ReviewReactionInsert = {
+  id?: number | string;
+  review_id: string;
+  user_id: string;
+  reaction_type: ReactionType;
+  created_at?: string;
+};
+
 export type Database = {
   __InternalAmplify: {
     PostgrestVersion: '14';
@@ -73,6 +90,12 @@ export type Database = {
         Row: SpotSuggestionRow;
         Insert: SpotSuggestionInsert;
         Update: Partial<SpotSuggestionInsert>;
+        Relationships: [];
+      };
+      review_reactions: {
+        Row: ReviewReactionRow;
+        Insert: ReviewReactionInsert;
+        Update: Partial<ReviewReactionInsert>;
         Relationships: [];
       };
     };

@@ -345,9 +345,9 @@ export function RateGraniModal({
         <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#222227]">
           <h3
             id="rate-modal-title"
-            className="text-lg font-semibold tracking-tight text-[#F5F5F7]"
+            className="text-lg font-extrabold tracking-tight text-[#F5F5F7]"
           >
-            Calificar Grani
+            VOTA YA!
           </h3>
 
           <button

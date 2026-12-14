@@ -352,10 +352,10 @@ export default function GranizadosMap({
             <button
               type="button"
               onClick={() => onRateSpot(selectedSpot.id)}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#00D1FF] hover:bg-[#1AD6FF] text-xs font-semibold text-[#050507] transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#00D1FF] hover:bg-[#1AD6FF] text-xs font-extrabold text-[#050507] transition-colors"
             >
-              <Camera className="w-3.5 h-3.5" strokeWidth={1.75} />
-              <span>Calificar este Grani</span>
+              <Camera className="w-3.5 h-3.5" strokeWidth={1.9} />
+              <span>VOTA YA!</span>
             </button>
           </div>
         </div>
