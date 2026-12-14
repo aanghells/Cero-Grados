@@ -8,7 +8,6 @@ import {
   Cherry,
   ChevronDown,
   Citrus,
-  Mail,
   MapPin,
   Palette,
   Plus,
@@ -27,6 +26,7 @@ import type { DrinkType } from '@/lib/db.types';
 import {
   DRINK_TYPE_LABELS,
   GRANI_FLAVOR_PALETTE,
+  MAX_REVIEW_COLORS,
   getFlavorSwatch,
 } from '@/lib/gamification';
 import { submitVerifiedRating } from '@/lib/spots-repository';
@@ -35,6 +35,7 @@ import {
   validateAndCompressPhoto,
 } from '@/lib/utils/image-compression';
 import { SpotMetrics, SpotMunicipality } from '@/types/granizado';
+import { GoogleMarkIcon } from './LoginModal';
 
 interface RateGraniModalProps {
   isOpen: boolean;
@@ -175,11 +176,12 @@ export function RateGraniModal({
     useState<SpotMunicipality>('Medellín');
   const [newSpotAddress, setNewSpotAddress] = useState('');
 
-  // Step 1: Category ('dulce' | 'michelado') + Drink Type
+  // Step 1: Category ('dulce' | 'michelado') + Drink Type + Colors (1..3, visual-only)
   const [category, setCategory] = useState<GraniCategory | null>(null);
   const [drinkType, setDrinkType] = useState<DrinkType | null>(null);
+  const [flavorColors, setFlavorColors] = useState<string[]>([]);
 
-  // Step 2: 5 Tactile Star Ratings + Granizado Flavor Color Palette
+  // Step 2: 5 Tactile Star Ratings
   const [metrics, setMetrics] = useState<SpotMetrics>({
     presentacion: 0,
     sabor: 0,
@@ -187,7 +189,6 @@ export function RateGraniModal({
     precio: 0,
     atencion: 0,
   });
-  const [flavorColor, setFlavorColor] = useState<string | null>(null);
 
   // Step 3: Real Photo
   const [compressedPhoto, setCompressedPhoto] =
@@ -240,9 +241,9 @@ export function RateGraniModal({
   if (!isOpen) return null;
 
   const selectedSpot = spots.find((s) => s.id === spotId) ?? spots[0];
-  const selectedSwatch = getFlavorSwatch(flavorColor);
   const starAccent = category === 'dulce' ? '#FF2E5B' : '#00D1FF';
   const isNonAlcoholic = drinkType === 'sin_alcohol';
+  const isColorLimitReached = flavorColors.length >= MAX_REVIEW_COLORS;
 
   const handleDrinkTypeSelect = (nextType: DrinkType) => {
     setErrorMessage(null);
@@ -250,6 +251,19 @@ export function RateGraniModal({
     if (nextType === 'sin_alcohol') {
       setMetrics((prev) => ({ ...prev, licor: 0 }));
     }
+  };
+
+  const handleToggleFlavorColor = (colorId: string) => {
+    setErrorMessage(null);
+    setFlavorColors((prev) => {
+      if (prev.includes(colorId)) {
+        return prev.filter((id) => id !== colorId);
+      }
+      if (prev.length >= MAX_REVIEW_COLORS) {
+        return prev;
+      }
+      return [...prev, colorId];
+    });
   };
 
   const handleMetricChange = (key: keyof SpotMetrics, val: number) => {
@@ -286,7 +300,7 @@ export function RateGraniModal({
     setErrorMessage(null);
     setCategory(null);
     setDrinkType(null);
-    setFlavorColor(null);
+    setFlavorColors([]);
     setMetrics({
       presentacion: 0,
       sabor: 0,
@@ -325,6 +339,13 @@ export function RateGraniModal({
       return;
     }
 
+    if (flavorColors.length === 0) {
+      setErrorMessage(
+        `Elige al menos 1 color de tu granizado (máximo ${MAX_REVIEW_COLORS}).`
+      );
+      return;
+    }
+
     const missingCriterion = CRITERIA_LIST.find((c) => {
       if (c.key === 'licor' && drinkType === 'sin_alcohol') return false;
       return metrics[c.key] === 0;
@@ -332,13 +353,6 @@ export function RateGraniModal({
 
     if (missingCriterion) {
       setErrorMessage(`Falta calificar ${missingCriterion.label}.`);
-      return;
-    }
-
-    if (!flavorColor) {
-      setErrorMessage(
-        'Escoge el color de tu granizado en la paleta para desbloquearlo en tu avatar.'
-      );
       return;
     }
 
@@ -369,6 +383,8 @@ export function RateGraniModal({
       licor: drinkType === 'sin_alcohol' ? 0 : metrics.licor,
     };
 
+    const selectedColors = flavorColors.slice(0, MAX_REVIEW_COLORS);
+
     try {
       const result = await submitVerifiedRating({
         spotId: isSuggestingNew ? 'new-suggestion' : selectedSpot.id,
@@ -376,7 +392,7 @@ export function RateGraniModal({
         municipality: targetMunicipality,
         category,
         drinkType,
-        flavorColor,
+        flavorColors: selectedColors,
         suggestedSpot: suggestedPayload,
         metrics: normalizedMetrics,
         comment: comment.trim(),
@@ -396,7 +412,7 @@ export function RateGraniModal({
             suggestedSpot: suggestedPayload,
             category,
             drinkType,
-            flavorColor,
+            flavorColors: selectedColors,
             metrics: normalizedMetrics,
             photoPreviewUrl: compressedPhoto.dataUrl,
           });
@@ -439,15 +455,15 @@ export function RateGraniModal({
           </button>
         </div>
 
-        {/* Auth Gate */}
+        {/* Auth Gate (Google Exclusive) */}
         {!user ? (
           <div className="py-6 space-y-4">
             <div>
               <p className="text-sm font-medium text-[#F5F5F7]">
-                Inicia sesión para votar
+                Inicia sesión con Google para votar
               </p>
               <p className="mt-1 text-xs text-[#86868B] leading-relaxed">
-                Así evitamos votos repetidos y mantenemos el ranking real.
+                Así evitamos votos repetidos y mantenemos el ranking 100% real.
               </p>
             </div>
 
@@ -457,10 +473,10 @@ export function RateGraniModal({
                 onClose();
                 onOpenLoginModal();
               }}
-              className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#00D1FF] hover:bg-[#1AD6FF] text-[#050507] text-sm font-semibold tracking-tight transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl bg-[#F5F5F7] hover:bg-white text-[#050507] text-sm font-semibold tracking-tight transition-colors"
             >
-              <Mail className="w-4 h-4" strokeWidth={1.75} />
-              <span>Iniciar sesión o crear cuenta</span>
+              <GoogleMarkIcon className="w-4 h-4 shrink-0" />
+              <span>Continuar con Google</span>
             </button>
           </div>
         ) : submittedSpotName ? (
@@ -478,7 +494,7 @@ export function RateGraniModal({
                 <span className="text-[#F5F5F7] font-medium">
                   {submittedSpotName}
                 </span>{' '}
-                ya suma en el ranking y desbloqueó tu color en el perfil.
+                ya suma en el ranking y desbloqueó tus colores en el perfil.
               </p>
             </div>
             <button
@@ -523,7 +539,9 @@ export function RateGraniModal({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-[#86868B]">
-                      {isSuggestingNew ? 'Agregar local nuevo' : '¿Dónde lo probaste?'}
+                      {isSuggestingNew
+                        ? 'Agregar local nuevo'
+                        : '¿Dónde lo probaste?'}
                     </span>
                     <button
                       type="button"
@@ -603,7 +621,8 @@ export function RateGraniModal({
                               }}
                               className="text-xs font-semibold text-[#00D1FF] hover:underline"
                             >
-                              + Agregar &ldquo;{searchQuery.trim() || 'nuevo local'}&rdquo;
+                              + Agregar &ldquo;
+                              {searchQuery.trim() || 'nuevo local'}&rdquo;
                             </button>
                           </div>
                         ) : (
@@ -722,97 +741,116 @@ export function RateGraniModal({
               </div>
             </div>
 
-            {/* PASO 2: Calificación + Paleta de Color debajo de Calidad de Sabor */}
+            {/* PASO 1C: Selector visual de colores (20 tonos, sin nombres de sabor, máx. 3) */}
+            <div className="p-3.5 rounded-2xl bg-[#0A0A0D] border border-[#222227] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F5F5F7]">
+                  <Palette
+                    className="w-3.5 h-3.5 text-[#00D1FF]"
+                    strokeWidth={1.7}
+                  />
+                  <span>Color de tu granizado</span>
+                </span>
+
+                <div className="inline-flex items-center gap-2">
+                  {flavorColors.length > 0 && (
+                    <span className="inline-flex items-center -space-x-1">
+                      {flavorColors.map((cid) => {
+                        const sw = getFlavorSwatch(cid);
+                        if (!sw) return null;
+                        return (
+                          <span
+                            key={cid}
+                            className="w-3.5 h-3.5 rounded-full border border-[#0A0A0D]"
+                            style={{ backgroundColor: sw.topHex }}
+                          />
+                        );
+                      })}
+                    </span>
+                  )}
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-semibold tabular-nums border ${
+                      isColorLimitReached
+                        ? 'bg-[#00D1FF]/15 border-[#00D1FF]/50 text-[#00D1FF]'
+                        : 'bg-[#121218] border-[#22222C] text-[#86868B]'
+                    }`}
+                  >
+                    {flavorColors.length}/{MAX_REVIEW_COLORS}
+                  </span>
+                </div>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Selector de colores del granizado"
+                className="grid grid-cols-5 gap-2.5"
+              >
+                {GRANI_FLAVOR_PALETTE.map((swatch, index) => {
+                  const isSelected = flavorColors.includes(swatch.id);
+                  const isBlocked = !isSelected && isColorLimitReached;
+                  return (
+                    <button
+                      key={swatch.id}
+                      type="button"
+                      disabled={isBlocked}
+                      aria-pressed={isSelected}
+                      aria-label={`Color ${index + 1}`}
+                      onClick={() => handleToggleFlavorColor(swatch.id)}
+                      className={`group flex items-center justify-center p-2 rounded-xl border transition-all ${
+                        isSelected
+                          ? 'bg-[#171722] border-[#F5F5F7]/75 active:scale-95'
+                          : isBlocked
+                            ? 'bg-[#08080B] border-[#16161D] opacity-25 cursor-not-allowed'
+                            : 'bg-[#0D0D13] border-[#1D1D26] hover:border-[#343444] active:scale-95'
+                      }`}
+                    >
+                      <span
+                        className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform ${
+                          isSelected
+                            ? 'scale-105 ring-2 ring-[#F5F5F7] ring-offset-2 ring-offset-[#171722]'
+                            : isBlocked
+                              ? ''
+                              : 'group-hover:scale-105'
+                        }`}
+                        style={{
+                          background: `linear-gradient(155deg, ${swatch.topHex} 0%, ${swatch.midHex} 55%, ${swatch.bottomHex} 100%)`,
+                        }}
+                      >
+                        {isSelected && (
+                          <Check
+                            className={`w-3.5 h-3.5 ${
+                              swatch.isLight
+                                ? 'text-[#050507]'
+                                : 'text-[#F5F5F7]'
+                            }`}
+                            strokeWidth={2.6}
+                          />
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* PASO 2: Calificación por estrellas */}
             <div className="rounded-2xl bg-[#0A0A0D] border border-[#222227] divide-y divide-[#1A1A20] overflow-hidden">
               {CRITERIA_LIST.map((item) => {
                 const isLiquorRow = item.key === 'licor';
                 return (
-                  <React.Fragment key={item.key}>
-                    <TactileStarRow
-                      label={item.label}
-                      value={metrics[item.key]}
-                      accentColor={starAccent}
-                      disabled={isLiquorRow && isNonAlcoholic}
-                      disabledHint={
-                        isLiquorRow && isNonAlcoholic
-                          ? 'No aplica para bebidas sin alcohol'
-                          : undefined
-                      }
-                      onChange={(val) => handleMetricChange(item.key, val)}
-                    />
-
-                    {/* Color Palette Banner directly below "Calidad de Sabor" */}
-                    {item.key === 'sabor' && (
-                      <div className="px-3.5 py-3 bg-[#0D0D12]">
-                        <div className="flex items-center justify-between gap-2 mb-2.5">
-                          <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#F5F5F7]">
-                            <Palette
-                              className="w-3.5 h-3.5 text-[#00D1FF]"
-                              strokeWidth={1.7}
-                            />
-                            <span>Sabor · Color de tu granizado</span>
-                          </span>
-                          <span className="text-[11px] font-medium text-[#86868B] truncate">
-                            {selectedSwatch
-                              ? selectedSwatch.name
-                              : 'Elige un color'}
-                          </span>
-                        </div>
-
-                        <div
-                          role="radiogroup"
-                          aria-label="Color de tu granizado"
-                          className="grid grid-cols-5 gap-2.5"
-                        >
-                          {GRANI_FLAVOR_PALETTE.map((swatch) => {
-                            const isSelected = flavorColor === swatch.id;
-                            const isLight = swatch.id === 'blanco_coco' || swatch.id === 'amarillo_maracuya' || swatch.id === 'verde_mango';
-                            return (
-                              <button
-                                key={swatch.id}
-                                type="button"
-                                role="radio"
-                                aria-checked={isSelected}
-                                title={swatch.name}
-                                onClick={() => {
-                                  setFlavorColor(swatch.id);
-                                  setErrorMessage(null);
-                                }}
-                                className={`group flex flex-col items-center gap-1 p-1.5 rounded-xl border transition-all active:scale-95 ${
-                                  isSelected
-                                    ? 'bg-[#171720] border-[#F5F5F7]/70'
-                                    : 'bg-[#09090D] border-[#1D1D24] hover:border-[#32323D]'
-                                }`}
-                              >
-                                <span
-                                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform ${
-                                    isSelected
-                                      ? 'scale-105 ring-2 ring-[#F5F5F7] ring-offset-2 ring-offset-[#171720]'
-                                      : 'group-hover:scale-105'
-                                  }`}
-                                  style={{
-                                    background: `linear-gradient(155deg, ${swatch.topHex} 0%, ${swatch.midHex} 55%, ${swatch.bottomHex} 100%)`,
-                                  }}
-                                >
-                                  {isSelected && (
-                                    <Check
-                                      className={`w-3.5 h-3.5 ${
-                                        isLight ? 'text-[#050507]' : 'text-[#F5F5F7]'
-                                      }`}
-                                      strokeWidth={2.6}
-                                    />
-                                  )}
-                                </span>
-                                <span className="text-[10px] text-[#A8A8B0] truncate max-w-full leading-tight">
-                                  {swatch.shortLabel}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </React.Fragment>
+                  <TactileStarRow
+                    key={item.key}
+                    label={item.label}
+                    value={metrics[item.key]}
+                    accentColor={starAccent}
+                    disabled={isLiquorRow && isNonAlcoholic}
+                    disabledHint={
+                      isLiquorRow && isNonAlcoholic
+                        ? 'No aplica para bebidas sin alcohol'
+                        : undefined
+                    }
+                    onChange={(val) => handleMetricChange(item.key, val)}
+                  />
                 );
               })}
             </div>
@@ -880,7 +918,9 @@ export function RateGraniModal({
                 </label>
                 <span
                   className={`text-[11px] font-mono tabular-nums ${
-                    comment.length >= 130 ? 'text-[#FF2E5B]' : 'text-[#86868B]/70'
+                    comment.length >= 130
+                      ? 'text-[#FF2E5B]'
+                      : 'text-[#86868B]/70'
                   }`}
                 >
                   {comment.length}/140
@@ -892,7 +932,7 @@ export function RateGraniModal({
                 maxLength={140}
                 value={comment}
                 onChange={(e) => setComment(e.target.value.slice(0, 140))}
-                placeholder="¿Qué sabor pediste y qué tal estuvo?"
+                placeholder="¿Qué tal estuvo tu granizado?"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7] placeholder:text-[#86868B]/50 resize-none"
               />
             </div>

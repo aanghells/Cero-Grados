@@ -1,7 +1,11 @@
 'use client';
 
 import React from 'react';
-import { TasterRankInfo } from '@/lib/gamification';
+import {
+  TasterRankInfo,
+  getVisibleRankTitle,
+  isRankUnlockedByViewer,
+} from '@/lib/gamification';
 
 export function RedCrownIcon({
   className = 'w-4 h-4',
@@ -13,7 +17,7 @@ export function RedCrownIcon({
       viewBox="0 0 24 24"
       fill="none"
       className={`inline-block shrink-0 ${className}`}
-      aria-label="Corona Roja Dios del Hielo"
+      aria-label="Corona Roja Top 3 Oficial"
     >
       <path
         d="M3 18.5H21V20.5H3V18.5ZM3.8 16.5L2.2 6.8L8.1 11.2L12 4.2L15.9 11.2L21.8 6.8L20.2 16.5H3.8Z"
@@ -41,7 +45,6 @@ export function MeltingIceIcon({
       className={`inline-block shrink-0 ${className}`}
       aria-hidden="true"
     >
-      {/* Tilted melting ice cube */}
       <rect
         x="4.5"
         y="3.5"
@@ -58,7 +61,6 @@ export function MeltingIceIcon({
         strokeWidth="1.5"
         strokeLinecap="round"
       />
-      {/* Melting drops + puddle */}
       <path
         d="M8.5 15.8V18.5"
         stroke={stroke}
@@ -85,11 +87,21 @@ export function MeltingIceIcon({
 
 export function TasterRankPill({
   rank,
+  viewerRank = null,
   compact = false,
 }: {
   rank: TasterRankInfo;
+  viewerRank?: Pick<TasterRankInfo, 'unlockedOrder' | 'isIceGod'> | null;
   compact?: boolean;
 }) {
+  const revealed = isRankUnlockedByViewer(rank, viewerRank);
+  const visibleTitle = getVisibleRankTitle(rank, viewerRank);
+  const dotColor = revealed
+    ? rank.accentHex
+    : rank.isIceGod
+      ? '#FF2E5B'
+      : '#86868B';
+
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full border font-medium tracking-tight ${
@@ -102,9 +114,9 @@ export function TasterRankPill({
     >
       <span
         className="w-1.5 h-1.5 rounded-full shrink-0"
-        style={{ backgroundColor: rank.accentHex }}
+        style={{ backgroundColor: dotColor }}
       />
-      <span>{rank.title}</span>
+      <span>{visibleTitle}</span>
     </span>
   );
 }

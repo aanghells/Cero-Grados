@@ -15,110 +15,246 @@ export type TasterRankTitle =
 export type AvatarBranch = 'DULCE' | 'MICHELADO';
 
 export interface GraniColorSwatch {
+  /** Canonical hex color code (e.g. `#FF2E5B`), stored directly without flavor names */
   id: string;
-  name: string;
-  shortLabel: string;
   topHex: string;
   midHex: string;
   bottomHex: string;
+  isLight?: boolean;
 }
 
+export const MAX_REVIEW_COLORS = 3;
+export const MAX_AVATAR_COLORS = 4;
+
 /**
- * Official granizado color palette selectable in "VOTA YA!" (`reviews.flavor_color`)
- * and unlockable on the user's `GraniAvatar` ONLY by reviewing a granizado of that color.
+ * 20 vibrant, distinct granizado colors (strictly visual — zero flavor names).
  */
 export const GRANI_FLAVOR_PALETTE: GraniColorSwatch[] = [
   {
-    id: 'rojo_fresa',
-    name: 'Rojo Fresa / Cereza',
-    shortLabel: 'Fresa',
+    id: '#FF2E5B',
     topHex: '#FF2E5B',
     midHex: '#D91442',
     bottomHex: '#7A0824',
   },
   {
-    id: 'amarillo_maracuya',
-    name: 'Amarillo Maracuyá',
-    shortLabel: 'Maracuyá',
-    topHex: '#FFD000',
-    midHex: '#FFA200',
-    bottomHex: '#C96A00',
+    id: '#FF007F',
+    topHex: '#FF1A8C',
+    midHex: '#D6006B',
+    bottomHex: '#7A003D',
   },
   {
-    id: 'azul_chicle',
-    name: 'Azul Chicle / Blue Ice',
-    shortLabel: 'Blue Ice',
-    topHex: '#00D1FF',
+    id: '#FF6FA5',
+    topHex: '#FF75A8',
+    midHex: '#F43F82',
+    bottomHex: '#9D174D',
+  },
+  {
+    id: '#FB7185',
+    topHex: '#FDA4AF',
+    midHex: '#FB7185',
+    bottomHex: '#BE123C',
+  },
+  {
+    id: '#8F1D48',
+    topHex: '#A62355',
+    midHex: '#691233',
+    bottomHex: '#2E0616',
+  },
+  {
+    id: '#FF4500',
+    topHex: '#FF571A',
+    midHex: '#DC2F02',
+    bottomHex: '#7F1D00',
+  },
+  {
+    id: '#FF7A00',
+    topHex: '#FF8800',
+    midHex: '#EA580C',
+    bottomHex: '#9A3412',
+  },
+  {
+    id: '#FFA800',
+    topHex: '#FFB703',
+    midHex: '#F59E0B',
+    bottomHex: '#B45309',
+    isLight: true,
+  },
+  {
+    id: '#FFD000',
+    topHex: '#FFE135',
+    midHex: '#FFC300',
+    bottomHex: '#CA8A04',
+    isLight: true,
+  },
+  {
+    id: '#E9FF32',
+    topHex: '#F2FF5C',
+    midHex: '#D9F905',
+    bottomHex: '#84CC16',
+    isLight: true,
+  },
+  {
+    id: '#9EF01A',
+    topHex: '#A7F432',
+    midHex: '#65A30D',
+    bottomHex: '#1E6B18',
+    isLight: true,
+  },
+  {
+    id: '#22C55E',
+    topHex: '#4ADE80',
+    midHex: '#16A34A',
+    bottomHex: '#14532D',
+  },
+  {
+    id: '#00F59B',
+    topHex: '#34F5B2',
+    midHex: '#05C481',
+    bottomHex: '#046C4E',
+    isLight: true,
+  },
+  {
+    id: '#14F1C6',
+    topHex: '#2EF2C8',
+    midHex: '#00B89C',
+    bottomHex: '#006663',
+    isLight: true,
+  },
+  {
+    id: '#00D1FF',
+    topHex: '#22DCFF',
     midHex: '#0096D6',
     bottomHex: '#004E8C',
   },
   {
-    id: 'verde_mango',
-    name: 'Verde Mango Biche',
-    shortLabel: 'Mango Biche',
-    topHex: '#9EF01A',
-    midHex: '#55C400',
-    bottomHex: '#1D781D',
+    id: '#2563EB',
+    topHex: '#3B82F6',
+    midHex: '#1D4ED8',
+    bottomHex: '#1E3A8A',
   },
   {
-    id: 'naranja_lulo',
-    name: 'Naranja Lulo / Mandarina',
-    shortLabel: 'Lulo',
-    topHex: '#FF8500',
-    midHex: '#E84E0F',
-    bottomHex: '#9A2404',
+    id: '#6366F1',
+    topHex: '#818CF8',
+    midHex: '#4F46E5',
+    bottomHex: '#312E81',
   },
   {
-    id: 'morado_uva',
-    name: 'Morado Uva / Arándano',
-    shortLabel: 'Uva',
-    topHex: '#B55CFF',
-    midHex: '#7B2CBF',
-    bottomHex: '#3C096C',
+    id: '#A855F7',
+    topHex: '#C084FC',
+    midHex: '#7E22CE',
+    bottomHex: '#4C1D95',
   },
   {
-    id: 'rosado_sandia',
-    name: 'Rosado Sandía / Frutos',
-    shortLabel: 'Sandía',
-    topHex: '#FF75A0',
-    midHex: '#FF3E78',
-    bottomHex: '#A6174B',
+    id: '#E879F9',
+    topHex: '#F0ABFC',
+    midHex: '#D946EF',
+    bottomHex: '#86198F',
   },
   {
-    id: 'turquesa_coco',
-    name: 'Turquesa Coco Limón',
-    shortLabel: 'Coco Limón',
-    topHex: '#2EF2C8',
-    midHex: '#00B89C',
-    bottomHex: '#006663',
-  },
-  {
-    id: 'oscuro_mora',
-    name: 'Oscuro Mora / Jäger',
-    shortLabel: 'Mora Oscura',
-    topHex: '#9E1946',
-    midHex: '#590D22',
-    bottomHex: '#24040E',
-  },
-  {
-    id: 'blanco_coco',
-    name: 'Crema de Coco / Lychee',
-    shortLabel: 'Crema Coco',
-    topHex: '#F2FAFF',
+    id: '#EAF6FF',
+    topHex: '#F5FBFF',
     midHex: '#C7E2F0',
     bottomHex: '#7BA3B8',
+    isLight: true,
   },
 ];
 
+/**
+ * Maps legacy v1 slug IDs to their canonical hex IDs so previously stored reviews
+ * and local preferences continue resolving without breaking.
+ */
+const LEGACY_COLOR_ID_ALIASES: Record<string, string> = {
+  rojo_fresa: '#FF2E5B',
+  amarillo_maracuya: '#FFD000',
+  azul_chicle: '#00D1FF',
+  verde_mango: '#9EF01A',
+  naranja_lulo: '#FF7A00',
+  morado_uva: '#A855F7',
+  rosado_sandia: '#FF6FA5',
+  turquesa_coco: '#14F1C6',
+  oscuro_mora: '#8F1D48',
+  blanco_coco: '#EAF6FF',
+};
+
 export const FLAVOR_SWATCH_BY_ID = new Map<string, GraniColorSwatch>(
-  GRANI_FLAVOR_PALETTE.map((swatch) => [swatch.id, swatch])
+  GRANI_FLAVOR_PALETTE.map((swatch) => [swatch.id.toUpperCase(), swatch])
 );
+
+export function normalizeFlavorColorId(
+  rawId: string | null | undefined
+): string | null {
+  if (!rawId) return null;
+  const trimmed = rawId.trim();
+  if (!trimmed) return null;
+
+  const aliased = LEGACY_COLOR_ID_ALIASES[trimmed.toLowerCase()];
+  if (aliased) return aliased;
+
+  const upper = trimmed.toUpperCase();
+  return FLAVOR_SWATCH_BY_ID.has(upper) ? upper : null;
+}
 
 export function getFlavorSwatch(
   colorId: string | null | undefined
 ): GraniColorSwatch | null {
-  if (!colorId) return null;
-  return FLAVOR_SWATCH_BY_ID.get(colorId) ?? null;
+  const normalized = normalizeFlavorColorId(colorId);
+  if (!normalized) return null;
+  return FLAVOR_SWATCH_BY_ID.get(normalized) ?? null;
+}
+
+/**
+ * Parses 1..N palette color IDs stored in `reviews.flavor_color` (comma-separated
+ * hex codes, JSON array string, or legacy single slug ID).
+ */
+export function parseStoredFlavorColors(
+  raw: string | string[] | null | undefined
+): string[] {
+  if (!raw) return [];
+
+  let tokens: string[] = [];
+  if (Array.isArray(raw)) {
+    tokens = raw;
+  } else {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          tokens = parsed.filter((v): v is string => typeof v === 'string');
+        }
+      } catch {
+        tokens = trimmed.split(',');
+      }
+    } else {
+      tokens = trimmed.split(',');
+    }
+  }
+
+  const unique: string[] = [];
+  for (const token of tokens) {
+    const norm = normalizeFlavorColorId(token);
+    if (norm && !unique.includes(norm)) {
+      unique.push(norm);
+    }
+  }
+  return unique;
+}
+
+export function serializeFlavorColors(colorIds: string[]): string {
+  const valid: string[] = [];
+  for (const id of colorIds) {
+    const norm = normalizeFlavorColorId(id);
+    if (norm && !valid.includes(norm)) {
+      valid.push(norm);
+    }
+    if (valid.length >= MAX_REVIEW_COLORS) break;
+  }
+  return valid.join(',');
+}
+
+export function getMaxAllowedAvatarColors(unlockedCount: number): number {
+  return Math.min(Math.max(0, unlockedCount), MAX_AVATAR_COLORS);
 }
 
 export const DRINK_TYPE_LABELS: Record<DrinkType, string> = {
@@ -139,7 +275,7 @@ export interface RankTierDefinition {
 
 /**
  * Official 9-tier Rank Table.
- * Thresholds (`secretMinReviews`) are strictly internal and never rendered in the UI.
+ * Both thresholds and locked rank names remain strictly hidden in the UI until unlocked by the viewer.
  */
 export const OFFICIAL_RANK_TIERS: RankTierDefinition[] = [
   {
@@ -217,7 +353,7 @@ export interface TasterRankInfo {
   dulceCount: number;
   micheladoCount: number;
   dominantBranch: AvatarBranch;
-  /** Unique `flavor_color` IDs unlocked via real published reviews (newest first) */
+  /** Unique palette color hex IDs unlocked via real published reviews (newest first) */
   unlockedColorIds: string[];
   accentHex: string;
 }
@@ -233,8 +369,32 @@ export interface RawUserAggregate {
 }
 
 /**
- * Identifies the Top 3 users across the platform who have reached the 100-review
- * "Dios del Hielo" threshold. Only these 3 earn "Dios del Hielo" + the Red Crown.
+ * Returns true only if `viewerRank` has personally unlocked `targetRank`'s tier.
+ * Prevents leaking locked or secret rank names anywhere in the UI.
+ */
+export function isRankUnlockedByViewer(
+  targetRank: Pick<TasterRankInfo, 'unlockedOrder' | 'isIceGod'>,
+  viewerRank?: Pick<TasterRankInfo, 'unlockedOrder' | 'isIceGod'> | null
+): boolean {
+  if (targetRank.unlockedOrder <= 0) return true;
+  if (!viewerRank) return false;
+  if (targetRank.isIceGod) return viewerRank.isIceGod;
+  return viewerRank.unlockedOrder >= targetRank.unlockedOrder;
+}
+
+export function getVisibleRankTitle(
+  targetRank: TasterRankInfo,
+  viewerRank?: Pick<TasterRankInfo, 'unlockedOrder' | 'isIceGod'> | null
+): string {
+  if (targetRank.unlockedOrder <= 0) return targetRank.title;
+  return isRankUnlockedByViewer(targetRank, viewerRank)
+    ? targetRank.title
+    : 'Rango ???';
+}
+
+/**
+ * Identifies the Top 3 users across the platform who have reached the highest
+ * secret threshold (100+ reviews). Only these 3 earn the Red Crown.
  */
 export function computeTopThreeIceGodMap(
   aggregates: RawUserAggregate[]
@@ -289,11 +449,11 @@ export function computeTasterRank(params: {
     };
   }
 
-  // 100+ reviews AND Top 3 platform-wide -> Dios del Hielo + Red Crown
-  if (totalReviews >= 100 && godPosition !== null) {
+  const topSecretTier = OFFICIAL_RANK_TIERS[OFFICIAL_RANK_TIERS.length - 1];
+  if (totalReviews >= topSecretTier.secretMinReviews && godPosition !== null) {
     return {
-      title: 'Dios del Hielo',
-      unlockedOrder: 9,
+      title: topSecretTier.title,
+      unlockedOrder: topSecretTier.order,
       isIceGod: true,
       godLeaderboardPosition: godPosition,
       totalReviews,
@@ -301,11 +461,10 @@ export function computeTasterRank(params: {
       micheladoCount,
       dominantBranch,
       unlockedColorIds,
-      accentHex: '#FF2E5B',
+      accentHex: topSecretTier.accentHex,
     };
   }
 
-  // Evaluate standard tiers from highest (order 8: 40+) down to lowest (order 1: 1+)
   let matchedTier = OFFICIAL_RANK_TIERS[0];
   for (const tier of OFFICIAL_RANK_TIERS) {
     if (tier.requiresTopThree) continue;

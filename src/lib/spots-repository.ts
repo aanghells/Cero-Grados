@@ -13,11 +13,12 @@ import type {
 } from '@/lib/db.types';
 import { IS_BACKEND_CONFIGURED, backend } from '@/lib/backend';
 import {
-  FLAVOR_SWATCH_BY_ID,
   RawUserAggregate,
   TasterRankInfo,
   computeTasterRank,
   computeTopThreeIceGodMap,
+  parseStoredFlavorColors,
+  serializeFlavorColors,
 } from '@/lib/gamification';
 import { VerifiedRatingPayload } from '@/types/granizado';
 
@@ -128,6 +129,7 @@ export interface CommunityReviewCardData {
   municipality: string;
   category: ReviewCategory;
   drinkType: DrinkType | null;
+  flavorColors: string[];
   flavorColor: string | null;
   averageScore: number;
   metrics: {
@@ -333,10 +335,7 @@ export async function fetchPlatformSnapshot(): Promise<PlatformSnapshot> {
 
     for (const row of rows) {
       if (!row.user_id) continue;
-      const validColor =
-        row.flavor_color && FLAVOR_SWATCH_BY_ID.has(row.flavor_color)
-          ? row.flavor_color
-          : null;
+      const validColors = parseStoredFlavorColors(row.flavor_color);
 
       if (row.author_name?.trim()) {
         authorNamesByUserId[row.user_id] = row.author_name.trim();
@@ -350,10 +349,12 @@ export async function fetchPlatformSnapshot(): Promise<PlatformSnapshot> {
         if (row.author_name?.trim()) {
           existing.authorName = row.author_name.trim();
         }
-        if (validColor) {
+        if (validColors.length > 0) {
           existing.unlockedColorIds = [
-            validColor,
-            ...existing.unlockedColorIds.filter((c) => c !== validColor),
+            ...validColors,
+            ...existing.unlockedColorIds.filter(
+              (c) => !validColors.includes(c)
+            ),
           ];
         }
       } else {
@@ -364,7 +365,7 @@ export async function fetchPlatformSnapshot(): Promise<PlatformSnapshot> {
           dulceCount: row.category === 'DULCE' ? 1 : 0,
           micheladoCount: row.category === 'MICHELADO' ? 1 : 0,
           earliestCreatedAt: row.created_at || '',
-          unlockedColorIds: validColor ? [validColor] : [],
+          unlockedColorIds: validColors,
         });
       }
     }
@@ -598,10 +599,7 @@ export async function fetchCommunityFeed(params: {
       const spotInfo = resolveSpotDisplayInfo(rev.spot_id);
       const avg = Number(computeSingleReviewAverage(rev).toFixed(1));
 
-      const validColor =
-        rev.flavor_color && FLAVOR_SWATCH_BY_ID.has(rev.flavor_color)
-          ? rev.flavor_color
-          : null;
+      const validColors = parseStoredFlavorColors(rev.flavor_color);
 
       const authorRank =
         tasterRanksByUserId[rev.user_id] ??
@@ -609,7 +607,7 @@ export async function fetchCommunityFeed(params: {
           totalReviews: 1,
           dulceCount: rev.category === 'DULCE' ? 1 : 0,
           micheladoCount: rev.category === 'MICHELADO' ? 1 : 0,
-          unlockedColorIds: validColor ? [validColor] : [],
+          unlockedColorIds: validColors,
           godPosition: null,
         });
 
@@ -647,7 +645,8 @@ export async function fetchCommunityFeed(params: {
         municipality: spotInfo.municipality,
         category: rev.category,
         drinkType: parsedDrinkType,
-        flavorColor: validColor,
+        flavorColors: validColors,
+        flavorColor: validColors[0] ?? null,
         averageScore: avg,
         metrics: {
           presentacion: rev.presentacion,
@@ -760,7 +759,7 @@ export async function submitVerifiedRating(
     spot_id: targetSpotId,
     category: payload.category === 'dulce' ? 'DULCE' : 'MICHELADO',
     drink_type: payload.drinkType,
-    flavor_color: payload.flavorColor,
+    flavor_color: serializeFlavorColors(payload.flavorColors) || null,
     presentacion: Math.round(payload.metrics.presentacion),
     sabor: Math.round(payload.metrics.sabor),
     licor: savedLicor,

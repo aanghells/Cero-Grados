@@ -12,6 +12,7 @@ export type ReviewRow = {
   spot_id: string;
   category: ReviewCategory;
   drink_type: DrinkType | string | null;
+  /** Comma-separated hex color IDs (1..3 colors, e.g. `#FF2E5B,#00D1FF`) */
   flavor_color: string | null;
   presentacion: number;
   sabor: number;

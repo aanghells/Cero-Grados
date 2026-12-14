@@ -19,9 +19,11 @@ import {
 import type { DrinkType } from '@/lib/db.types';
 import { IS_BACKEND_CONFIGURED } from '@/lib/backend';
 import {
-  FLAVOR_SWATCH_BY_ID,
   TasterRankInfo,
   computeTasterRank,
+  getMaxAllowedAvatarColors,
+  normalizeFlavorColorId,
+  parseStoredFlavorColors,
 } from '@/lib/gamification';
 import {
   buildSuggestedLocationObject,
@@ -45,7 +47,7 @@ export interface RatingCreatedEvent {
   };
   category: GraniCategory;
   drinkType: DrinkType;
-  flavorColor: string;
+  flavorColors: string[];
   metrics: SpotMetrics;
   photoPreviewUrl: string;
 }
@@ -64,8 +66,9 @@ interface CeroPlatformContextValue {
     totalReviews: number;
   }>;
   currentUserRank: TasterRankInfo;
-  equippedColorId: string | null;
-  equipAvatarColor: (colorId: string) => void;
+  equippedColorIds: string[];
+  maxAvatarColors: number;
+  toggleAvatarColor: (colorId: string) => void;
   feedVersion: number;
   openLoginModal: () => void;
   openRateModal: (preselectedSpotId?: string) => void;
@@ -94,8 +97,8 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
   >([]);
   const [feedVersion, setFeedVersion] = useState<number>(0);
 
-  const [savedEquippedColorId, setSavedEquippedColorId] = useState<
-    string | null
+  const [savedEquippedColorIds, setSavedEquippedColorIds] = useState<
+    string[] | null
   >(null);
 
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
@@ -104,19 +107,36 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
     string | undefined
   >(undefined);
 
-  // Load saved equipped color per user
+  // Load saved equipped colors (1..4) per user, migrating legacy single-color key if present
   useEffect(() => {
     if (!user || typeof window === 'undefined') {
-      setSavedEquippedColorId(null);
+      setSavedEquippedColorIds(null);
       return;
     }
     try {
-      const stored = window.localStorage.getItem(
+      const multiRaw = window.localStorage.getItem(
+        `cero_equipped_colors_${user.id}`
+      );
+      if (multiRaw !== null) {
+        const parsed = JSON.parse(multiRaw);
+        if (Array.isArray(parsed)) {
+          setSavedEquippedColorIds(
+            parsed.filter((v): v is string => typeof v === 'string')
+          );
+          return;
+        }
+      }
+      const legacySingle = window.localStorage.getItem(
         `cero_equipped_color_${user.id}`
       );
-      setSavedEquippedColorId(stored);
+      if (legacySingle) {
+        const norm = normalizeFlavorColorId(legacySingle);
+        setSavedEquippedColorIds(norm ? [norm] : null);
+      } else {
+        setSavedEquippedColorIds(null);
+      }
     } catch {
-      setSavedEquippedColorId(null);
+      setSavedEquippedColorIds(null);
     }
   }, [user]);
 
@@ -157,31 +177,66 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
     );
   }, [user, tasterRanksByUserId]);
 
-  // Equipped color is strictly validated against unlockedColorIds from real reviews
-  const equippedColorId = useMemo<string | null>(() => {
-    const unlocked = currentUserRank.unlockedColorIds;
-    if (unlocked.length === 0) return null;
-    if (savedEquippedColorId && unlocked.includes(savedEquippedColorId)) {
-      return savedEquippedColorId;
-    }
-    return unlocked[0];
-  }, [currentUserRank.unlockedColorIds, savedEquippedColorId]);
+  // Dynamic simultaneous color cap: Math.min(unlockedColorIds.length, 4)
+  const maxAvatarColors = useMemo<number>(
+    () => getMaxAllowedAvatarColors(currentUserRank.unlockedColorIds.length),
+    [currentUserRank.unlockedColorIds.length]
+  );
 
-  const equipAvatarColor = useCallback(
-    (colorId: string) => {
+  // Equipped colors are strictly validated against unlockedColorIds and clamped to maxAvatarColors
+  const equippedColorIds = useMemo<string[]>(() => {
+    const unlocked = currentUserRank.unlockedColorIds;
+    if (unlocked.length === 0 || maxAvatarColors === 0) return [];
+
+    if (savedEquippedColorIds !== null) {
+      if (savedEquippedColorIds.length === 0) return [];
+      const validSaved = Array.from(
+        new Set(
+          savedEquippedColorIds
+            .map((id) => normalizeFlavorColorId(id))
+            .filter((id): id is string => Boolean(id) && unlocked.includes(id))
+        )
+      ).slice(0, maxAvatarColors);
+
+      if (validSaved.length > 0) {
+        return validSaved;
+      }
+    }
+
+    return [unlocked[0]];
+  }, [currentUserRank.unlockedColorIds, maxAvatarColors, savedEquippedColorIds]);
+
+  const toggleAvatarColor = useCallback(
+    (rawColorId: string) => {
       if (!user) return;
-      if (!currentUserRank.unlockedColorIds.includes(colorId)) return;
-      setSavedEquippedColorId(colorId);
+      const colorId = normalizeFlavorColorId(rawColorId);
+      if (!colorId) return;
+
+      const unlocked = currentUserRank.unlockedColorIds;
+      if (!unlocked.includes(colorId)) return;
+
+      const maxAllowed = getMaxAllowedAvatarColors(unlocked.length);
+      const isSelected = equippedColorIds.includes(colorId);
+
+      let nextIds: string[];
+      if (isSelected) {
+        nextIds = equippedColorIds.filter((id) => id !== colorId);
+      } else {
+        if (equippedColorIds.length >= maxAllowed) return;
+        nextIds = [...equippedColorIds, colorId];
+      }
+
+      setSavedEquippedColorIds(nextIds);
       try {
         window.localStorage.setItem(
-          `cero_equipped_color_${user.id}`,
-          colorId
+          `cero_equipped_colors_${user.id}`,
+          JSON.stringify(nextIds)
         );
       } catch {
         // Ignore storage quota errors
       }
     },
-    [user, currentUserRank.unlockedColorIds]
+    [user, currentUserRank.unlockedColorIds, equippedColorIds]
   );
 
   const openLoginModal = useCallback(() => {
@@ -200,14 +255,14 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
       suggestedSpot,
       category,
       drinkType,
-      flavorColor,
+      flavorColors,
       metrics,
       photoPreviewUrl,
     }: RatingCreatedEvent) => {
       const isNonAlcoholic =
         drinkType === 'sin_alcohol' || metrics.licor <= 0;
 
-      // 1) Optimistic spot update (also inserts newly suggested spot immediately)
+      // 1) Optimistic spot update
       setSpotsSource((prev) => {
         const list = [...prev];
         if (
@@ -249,7 +304,6 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
             metrics.presentacion
           );
           const nextSabor = avgField(loc.metrics.sabor, metrics.sabor);
-          // Do not penalize liquor average when drink is non-alcoholic
           const nextLicor = isNonAlcoholic
             ? loc.metrics.licor
             : loc.metrics.licor > 0
@@ -323,7 +377,7 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
         });
       });
 
-      // 2) Optimistic unlock of palette color & rank for current user
+      // 2) Optimistic unlock of selected palette colors & rank for current user
       if (user) {
         setTasterRanksByUserId((prev) => {
           const existing =
@@ -333,15 +387,16 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
               dulceCount: 0,
               micheladoCount: 0,
             });
-          const validColor = FLAVOR_SWATCH_BY_ID.has(flavorColor)
-            ? flavorColor
-            : null;
-          const nextUnlocked = validColor
-            ? [
-                validColor,
-                ...existing.unlockedColorIds.filter((c) => c !== validColor),
-              ]
-            : existing.unlockedColorIds;
+          const validNewColors = parseStoredFlavorColors(flavorColors);
+          const nextUnlocked =
+            validNewColors.length > 0
+              ? [
+                  ...validNewColors,
+                  ...existing.unlockedColorIds.filter(
+                    (c) => !validNewColors.includes(c)
+                  ),
+                ]
+              : existing.unlockedColorIds;
 
           return {
             ...prev,
@@ -375,8 +430,9 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
       authorNamesByUserId,
       iceGodTopThree,
       currentUserRank,
-      equippedColorId,
-      equipAvatarColor,
+      equippedColorIds,
+      maxAvatarColors,
+      toggleAvatarColor,
       feedVersion,
       openLoginModal,
       openRateModal,
@@ -390,8 +446,9 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
       authorNamesByUserId,
       iceGodTopThree,
       currentUserRank,
-      equippedColorId,
-      equipAvatarColor,
+      equippedColorIds,
+      maxAvatarColors,
+      toggleAvatarColor,
       feedVersion,
       openLoginModal,
       openRateModal,
@@ -406,7 +463,7 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
           onOpenRateModal={openRateModal}
           onOpenLoginModal={openLoginModal}
           currentUserRank={currentUserRank}
-          equippedColorId={equippedColorId}
+          equippedColorIds={equippedColorIds}
           hideFloatingCta={isRateModalOpen || isLoginModalOpen}
         />
 

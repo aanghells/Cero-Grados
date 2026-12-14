@@ -16,7 +16,7 @@ interface NavbarProps {
   onOpenRateModal: (preselectedSpotId?: string) => void;
   onOpenLoginModal: () => void;
   currentUserRank: TasterRankInfo;
-  equippedColorId?: string | null;
+  equippedColorIds?: string[];
   hideFloatingCta?: boolean;
 }
 
@@ -24,7 +24,7 @@ export function Navbar({
   onOpenRateModal,
   onOpenLoginModal,
   currentUserRank,
-  equippedColorId = null,
+  equippedColorIds = [],
   hideFloatingCta = false,
 }: NavbarProps) {
   const { user, signOut } = useAuth();
@@ -109,11 +109,8 @@ export function Navbar({
                   <GraniAvatar
                     totalReviews={currentUserRank.totalReviews}
                     branch={currentUserRank.dominantBranch}
-                    colorId={
-                      equippedColorId ??
-                      currentUserRank.unlockedColorIds[0] ??
-                      null
-                    }
+                    colorIds={equippedColorIds}
+                    unlockedColorIds={currentUserRank.unlockedColorIds}
                     isIceGod={currentUserRank.isIceGod}
                     size="xs"
                   />
@@ -140,7 +137,11 @@ export function Navbar({
                         {user.email}
                       </p>
                       <div className="pt-0.5">
-                        <TasterRankPill rank={currentUserRank} compact />
+                        <TasterRankPill
+                          rank={currentUserRank}
+                          viewerRank={currentUserRank}
+                          compact
+                        />
                       </div>
                     </div>
 
@@ -216,18 +217,14 @@ export function Navbar({
         </div>
       </header>
 
-      {/* Eye-catching Floating Action CTA "VOTA YA!" */}
+      {/* Floating Action CTA "VOTA YA!" (no red notification dot) */}
       {!hideFloatingCta && (
         <div className="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-40">
           <button
             type="button"
             onClick={() => onOpenRateModal()}
-            className="group relative inline-flex items-center gap-2.5 px-5 py-3.5 rounded-full bg-[#00D1FF] hover:bg-[#29DCFF] active:scale-95 text-[#050507] text-xs sm:text-sm font-extrabold tracking-tight ring-1 ring-[#F5F5F7]/35 shadow-[0_0_28px_rgba(0,209,255,0.45),0_10px_24px_rgba(0,0,0,0.75)] hover:shadow-[0_0_36px_rgba(0,209,255,0.65),0_12px_28px_rgba(0,0,0,0.8)] transition-all duration-200"
+            className="group relative inline-flex items-center gap-2 px-5 py-3.5 rounded-full bg-[#00D1FF] hover:bg-[#29DCFF] active:scale-95 text-[#050507] text-xs sm:text-sm font-extrabold tracking-tight ring-1 ring-[#F5F5F7]/35 shadow-[0_0_28px_rgba(0,209,255,0.45),0_10px_24px_rgba(0,0,0,0.75)] hover:shadow-[0_0_36px_rgba(0,209,255,0.65),0_12px_28px_rgba(0,0,0,0.8)] transition-all duration-200"
           >
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF2E5B] opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FF2E5B]" />
-            </span>
             <Zap
               className="w-4 h-4 fill-[#050507] transition-transform duration-200 group-hover:scale-110"
               strokeWidth={2}

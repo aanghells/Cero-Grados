@@ -20,6 +20,8 @@ export default function ComunidadPage() {
   const {
     tasterRanksByUserId,
     iceGodTopThree,
+    currentUserRank,
+    equippedColorIds,
     feedVersion,
     openLoginModal,
     openRateModal,
@@ -105,17 +107,17 @@ export default function ComunidadPage() {
           </div>
         </div>
 
-        {/* Top 3 "Dios del Hielo" Throne Strip (no numeric threshold spoilers) */}
+        {/* Top 3 Mysterious Secret Rank Strip (strictly hides secret rank name) */}
         <div className="mt-6 p-4 rounded-2xl bg-[#111114] border border-[#222227] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <RedCrownIcon className="w-5 h-5" />
             <div>
               <p className="text-xs font-semibold text-[#F5F5F7]">
-                Trono Dios del Hielo · Top 3 Oficial
+                Top 3 Oficial · Rango ???
               </p>
               <p className="text-[11px] text-[#86868B]">
                 {iceGodTopThree.length > 0
-                  ? 'Los 3 catadores que alcanzaron el rango máximo llevan la corona roja en toda la página.'
+                  ? 'Los 3 catadores que alcanzaron el rango secreto más alto llevan la corona roja en toda la página.'
                   : 'Las 3 coronas rojas siguen libres esperando a quienes alcancen el rango secreto más alto.'}
               </p>
             </div>
@@ -199,6 +201,8 @@ export default function ComunidadPage() {
                 key={rev.id}
                 review={rev}
                 viewerUserId={user?.id ?? null}
+                viewerRank={currentUserRank}
+                viewerEquippedColorIds={equippedColorIds}
                 onRequireLogin={openLoginModal}
                 onVoteSpot={(spotId) => openRateModal(spotId)}
                 onInspectAuthor={(authorId, authorName) =>

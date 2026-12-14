@@ -26,7 +26,8 @@ export interface VerifiedRatingPayload {
   municipality: string;
   category: GraniCategory;
   drinkType: DrinkType;
-  flavorColor: string;
+  /** Up to 3 selected hex color IDs from `GRANI_FLAVOR_PALETTE` (no flavor names). */
+  flavorColors: string[];
   suggestedSpot?: SuggestedNewSpotInput;
   metrics: SpotMetrics;
   comment: string;

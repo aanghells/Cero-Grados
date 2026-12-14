@@ -1,12 +1,19 @@
 'use client';
 
 import React, { useId } from 'react';
-import { AvatarBranch, getFlavorSwatch } from '@/lib/gamification';
+import {
+  AvatarBranch,
+  GraniColorSwatch,
+  MAX_AVATAR_COLORS,
+  getFlavorSwatch,
+} from '@/lib/gamification';
 
 interface GraniAvatarProps {
   totalReviews: number;
   branch: AvatarBranch;
-  /** Equipped or unlocked palette color ID (`reviews.flavor_color`). Strictly governs slush color. */
+  /** Up to 4 simultaneous equipped palette color IDs. */
+  colorIds?: string[];
+  /** Optional single color fallback for legacy callers. */
   colorId?: string | null;
   unlockedColorIds?: string[];
   isIceGod?: boolean;
@@ -26,6 +33,7 @@ const SIZE_MAP: Record<NonNullable<GraniAvatarProps['size']>, number> = {
 export function GraniAvatar({
   totalReviews,
   branch,
+  colorIds,
   colorId,
   unlockedColorIds,
   isIceGod = false,
@@ -49,18 +57,57 @@ export function GraniAvatar({
 
   const isDulce = branch === 'DULCE';
 
-  // Slush color comes strictly from a valid unlocked palette color (`flavor_color`)
-  const resolvedColorId = colorId ?? unlockedColorIds?.[0] ?? null;
-  const activeSwatch = getFlavorSwatch(resolvedColorId);
+  const candidateIds: string[] =
+    colorIds !== undefined
+      ? colorIds
+      : colorId
+        ? [colorId]
+        : unlockedColorIds
+          ? unlockedColorIds.slice(0, 1)
+          : [];
 
-  const topColor = activeSwatch ? activeSwatch.topHex : '#1E2530';
-  const midColor = activeSwatch ? activeSwatch.midHex : '#151A22';
-  const bottomColor = activeSwatch ? activeSwatch.bottomHex : '#0F131A';
-  const hasUnlockedColor = Boolean(activeSwatch);
+  const activeSwatches: GraniColorSwatch[] = [];
+  for (const id of candidateIds) {
+    const swatch = getFlavorSwatch(id);
+    if (swatch && !activeSwatches.some((s) => s.id === swatch.id)) {
+      activeSwatches.push(swatch);
+    }
+    if (activeSwatches.length >= MAX_AVATAR_COLORS) break;
+  }
 
-  const gradId = `slush-${uid}`;
+  const count = activeSwatches.length;
+  const hasUnlockedColor = count > 0;
+  const primarySwatch = activeSwatches[0] ?? null;
+  const secondarySwatch = activeSwatches[1] ?? primarySwatch;
+
+  const baseGradId = `slush-base-${uid}`;
+  const moundGradId = `slush-mound-${uid}`;
   const clipId = `cup-clip-${uid}`;
   const glowId = `god-glow-${uid}`;
+
+  const bandGradId = (idx: number) => `slush-band-${idx}-${uid}`;
+
+  // Layer vertical spans for 1, 2, 3, or 4 colors inside y=[44..108]
+  const bandRanges: Array<[number, number]> =
+    count === 4
+      ? [
+          [44, 61],
+          [58, 76],
+          [74, 92],
+          [89, 108],
+        ]
+      : count === 3
+        ? [
+            [44, 67],
+            [63, 88],
+            [85, 108],
+          ]
+        : count === 2
+          ? [
+              [44, 77],
+              [73, 108],
+            ]
+          : [[36, 106]];
 
   return (
     <div
@@ -77,21 +124,77 @@ export function GraniAvatar({
         height={px}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        aria-label={`Avatar de granizado ${activeSwatch ? activeSwatch.shortLabel : 'cristal'}`}
+        aria-label={
+          hasUnlockedColor
+            ? `Avatar de granizado (${count} ${count === 1 ? 'color' : 'colores'})`
+            : 'Avatar de granizado cristal'
+        }
       >
         <defs>
+          {/* Base crystal gradient when 0 colors are equipped */}
           <linearGradient
-            id={gradId}
+            id={baseGradId}
             x1="60"
             y1="36"
             x2="60"
-            y2="104"
+            y2="106"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0%" stopColor={topColor} />
-            <stop offset="52%" stopColor={midColor} />
-            <stop offset="100%" stopColor={bottomColor} />
+            <stop offset="0%" stopColor="#1E2530" />
+            <stop offset="52%" stopColor="#151A22" />
+            <stop offset="100%" stopColor="#0F131A" />
           </linearGradient>
+
+          {/* Dome slush mound gradient */}
+          <linearGradient
+            id={moundGradId}
+            x1="37"
+            y1="39"
+            x2="83"
+            y2="39"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop
+              offset="0%"
+              stopColor={primarySwatch ? primarySwatch.topHex : '#1E2530'}
+            />
+            <stop
+              offset="100%"
+              stopColor={
+                count >= 2 && secondarySwatch
+                  ? secondarySwatch.topHex
+                  : primarySwatch
+                    ? primarySwatch.midHex
+                    : '#151A22'
+              }
+            />
+          </linearGradient>
+
+          {/* Individual gradients for 1..4 equipped color bands */}
+          {activeSwatches.map((swatch, idx) => {
+            const [y1, y2] = bandRanges[idx] ?? [44, 108];
+            const isBottomBand = idx === count - 1;
+            return (
+              <linearGradient
+                key={swatch.id}
+                id={bandGradId(idx)}
+                x1="60"
+                y1={y1}
+                x2="60"
+                y2={y2}
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stopColor={swatch.topHex} />
+                <stop
+                  offset={isBottomBand ? '55%' : '100%'}
+                  stopColor={swatch.midHex}
+                />
+                {isBottomBand && (
+                  <stop offset="100%" stopColor={swatch.bottomHex} />
+                )}
+              </linearGradient>
+            );
+          })}
 
           <clipPath id={clipId}>
             <path d="M34 45 L86 45 L79 101 C78.5 104.5 75.5 107 72 107 L48 107 C44.5 107 41.5 104.5 41 101 Z" />
@@ -103,11 +206,11 @@ export function GraniAvatar({
               stopColor={
                 isIceGod
                   ? '#FF2E5B'
-                  : activeSwatch
-                    ? activeSwatch.topHex
+                  : primarySwatch
+                    ? primarySwatch.topHex
                     : '#86868B'
               }
-              stopOpacity={isIceGod ? '0.34' : hasUnlockedColor ? '0.24' : '0.12'}
+              stopOpacity={isIceGod ? '0.34' : hasUnlockedColor ? '0.26' : '0.12'}
             />
             <stop offset="100%" stopColor="#050507" stopOpacity="0" />
           </radialGradient>
@@ -123,7 +226,11 @@ export function GraniAvatar({
           r="54"
           fill="#0B0B0F"
           stroke={
-            isIceGod ? '#FF2E5B' : hasUnlockedColor || tier > 0 ? '#262630' : '#1C1C22'
+            isIceGod
+              ? '#FF2E5B'
+              : hasUnlockedColor || tier > 0
+                ? '#262630'
+                : '#1C1C22'
           }
           strokeWidth={isIceGod ? '2.2' : '1.5'}
         />
@@ -142,11 +249,18 @@ export function GraniAvatar({
             />
             <path
               d="M17 26 C21 13, 36 10, 46 20 Z"
-              fill={activeSwatch?.topHex ?? '#FF2E5B'}
+              fill={primarySwatch?.topHex ?? '#FF2E5B'}
               stroke="#050507"
               strokeWidth="1"
             />
-            <path d="M25 23.5 C27 14, 33 13, 38 21 Z" fill="#00D1FF" />
+            <path
+              d="M25 23.5 C27 14, 33 13, 38 21 Z"
+              fill={
+                count >= 2 && secondarySwatch
+                  ? secondarySwatch.topHex
+                  : '#00D1FF'
+              }
+            />
             <circle cx="27" cy="16.5" r="1.6" fill="#F5F5F7" />
           </g>
         )}
@@ -201,7 +315,7 @@ export function GraniAvatar({
             />
             <path
               d="M66.5 18 L72 22 M66.5 26 L72 30 M66.5 34 L72 38"
-              stroke={activeSwatch?.topHex ?? '#FF2E5B'}
+              stroke={primarySwatch?.topHex ?? '#FF2E5B'}
               strokeWidth="2.2"
             />
           </g>
@@ -230,7 +344,7 @@ export function GraniAvatar({
         {/* Slush Mound Peak inside Dome */}
         <path
           d="M37 45 C42 33, 78 33, 83 45 Z"
-          fill={topColor}
+          fill={`url(#${moundGradId})`}
           opacity={hasUnlockedColor ? 0.95 : 0.55}
         />
 
@@ -276,16 +390,70 @@ export function GraniAvatar({
           </g>
         )}
 
-        {/* Cup Interior Clipped Content */}
+        {/* Cup Interior Clipped Content (supports 0, 1, 2, 3, or 4 color bands) */}
         <g clipPath={`url(#${clipId})`}>
-          {/* Main Granizado Fill */}
-          <rect x="32" y="44" width="56" height="66" fill={`url(#${gradId})`} />
+          {count === 0 && (
+            <rect
+              x="30"
+              y="44"
+              width="60"
+              height="66"
+              fill={`url(#${baseGradId})`}
+            />
+          )}
+
+          {count >= 1 && (
+            <rect
+              x="30"
+              y="44"
+              width="60"
+              height="66"
+              fill={`url(#${bandGradId(0)})`}
+            />
+          )}
+
+          {count === 2 && (
+            <path
+              d="M30 75.5 Q45 72, 60 75.5 T90 75.5 L90 110 L30 110 Z"
+              fill={`url(#${bandGradId(1)})`}
+            />
+          )}
+
+          {count === 3 && (
+            <>
+              <path
+                d="M30 65 Q45 62, 60 65 T90 65 L90 110 L30 110 Z"
+                fill={`url(#${bandGradId(1)})`}
+              />
+              <path
+                d="M30 86 Q45 89, 60 86 T90 86 L90 110 L30 110 Z"
+                fill={`url(#${bandGradId(2)})`}
+              />
+            </>
+          )}
+
+          {count === 4 && (
+            <>
+              <path
+                d="M30 59.5 Q45 57, 60 59.5 T90 59.5 L90 110 L30 110 Z"
+                fill={`url(#${bandGradId(1)})`}
+              />
+              <path
+                d="M30 75 Q45 77.5, 60 75 T90 75 L90 110 L30 110 Z"
+                fill={`url(#${bandGradId(2)})`}
+              />
+              <path
+                d="M30 90.5 Q45 88, 60 90.5 T90 90.5 L90 110 L30 110 Z"
+                fill={`url(#${bandGradId(3)})`}
+              />
+            </>
+          )}
 
           {/* Subtle crystalline frost wave */}
           {hasUnlockedColor && (
             <path
               d="M30 72 Q46 65, 60 72 T90 72 L90 84 Q74 90, 60 83 T30 84 Z"
-              fill="rgba(255,255,255,0.16)"
+              fill="rgba(255,255,255,0.13)"
             />
           )}
 
@@ -347,19 +515,23 @@ export function GraniAvatar({
         {/* ACCESSORY 1+ DULCE: Sweet Sugar Frost Rim */}
         {isDulce && tier >= 1 && (
           <g>
-            {[35, 41, 47, 53, 59, 65, 71, 77, 83].map((xPos, idx) => (
-              <circle
-                key={xPos}
-                cx={xPos}
-                cy={idx % 2 === 0 ? 44.3 : 45.5}
-                r="1.5"
-                fill={
-                  idx % 2 === 0
-                    ? '#FFE3EC'
-                    : activeSwatch?.topHex ?? '#FF709B'
-                }
-              />
-            ))}
+            {[35, 41, 47, 53, 59, 65, 71, 77, 83].map((xPos, idx) => {
+              const rimSwatch =
+                count > 0 ? activeSwatches[idx % count] : null;
+              return (
+                <circle
+                  key={xPos}
+                  cx={xPos}
+                  cy={idx % 2 === 0 ? 44.3 : 45.5}
+                  r="1.5"
+                  fill={
+                    idx % 2 === 0
+                      ? '#FFE3EC'
+                      : (rimSwatch?.topHex ?? '#FF709B')
+                  }
+                />
+              );
+            })}
           </g>
         )}
 

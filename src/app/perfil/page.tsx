@@ -10,7 +10,6 @@ import {
   Lock,
   Palette,
   Sparkles,
-  User,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useCeroPlatform } from '@/context/CeroPlatformContext';
@@ -30,13 +29,15 @@ import {
   TasterRankPill,
 } from '@/components/gamification/RankBadge';
 import { CommunityReviewCard } from '@/components/community/CommunityReviewCard';
+import { GoogleMarkIcon } from '@/components/modals/LoginModal';
 
 export default function PerfilPage() {
   const { user, isLoading: authLoading } = useAuth();
   const {
     currentUserRank,
-    equippedColorId,
-    equipAvatarColor,
+    equippedColorIds,
+    maxAvatarColors,
+    toggleAvatarColor,
     tasterRanksByUserId,
     feedVersion,
     openLoginModal,
@@ -74,9 +75,18 @@ export default function PerfilPage() {
     [currentUserRank.unlockedColorIds]
   );
 
-  const equippedSwatch = getFlavorSwatch(equippedColorId);
+  const equippedSwatches = useMemo(
+    () =>
+      equippedColorIds
+        .map((id) => getFlavorSwatch(id))
+        .filter((s): s is NonNullable<typeof s> => Boolean(s)),
+    [equippedColorIds]
+  );
 
-  // Guest View (Not signed in yet — all ranks & palette colors locked, zero numeric spoilers)
+  const isAvatarLimitReached =
+    maxAvatarColors > 0 && equippedColorIds.length >= maxAvatarColors;
+
+  // Guest View (Not signed in yet — all ranks & palette colors strictly locked and secret)
   if (!authLoading && !user) {
     return (
       <main className="min-h-screen bg-[#050507] text-[#F5F5F7] pt-28 md:pt-24 pb-28">
@@ -86,7 +96,7 @@ export default function PerfilPage() {
               <GraniAvatar
                 totalReviews={0}
                 branch="DULCE"
-                colorId={null}
+                colorIds={[]}
                 size="xl"
                 interactive
               />
@@ -105,24 +115,25 @@ export default function PerfilPage() {
                 Desbloquea colores reales y rangos secretos
               </h1>
               <p className="text-sm text-[#A8A8B0] leading-relaxed">
-                Cada vez que calificas un granizado desbloqueas el color que
-                probaste para tu avatar y descubres rangos ocultos rumbo a la
-                corona roja de <strong className="text-[#F5F5F7]">Dios del Hielo</strong>.
+                Cada vez que calificas un granizado desbloqueas los colores que
+                probaste para combinarlos en tu avatar y descubres niveles
+                ocultos rumbo a las 3 coronas rojas del{' '}
+                <strong className="text-[#F5F5F7]">Rango ???</strong>.
               </p>
               <div className="pt-1 flex flex-wrap items-center justify-center md:justify-start gap-3">
                 <button
                   type="button"
                   onClick={openLoginModal}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#00D1FF] hover:bg-[#24D7FF] text-[#050507] text-sm font-extrabold tracking-tight"
+                  className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-[#F5F5F7] hover:bg-white text-[#050507] text-sm font-semibold tracking-tight transition-colors"
                 >
-                  <User className="w-4 h-4" strokeWidth={2} />
-                  <span>Entrar o crear cuenta</span>
+                  <GoogleMarkIcon className="w-4 h-4 shrink-0" />
+                  <span>Continuar con Google</span>
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Locked Ranks Preview (strictly secret) */}
+          {/* Locked Ranks Preview (strictly secret — zero rank names exposed) */}
           <div className="rounded-3xl bg-[#111114] border border-[#222227] p-6">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2">
@@ -144,7 +155,10 @@ export default function PerfilPage() {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-8 h-8 rounded-xl bg-[#111117] border border-[#22222C] flex items-center justify-center shrink-0">
-                      <Lock className="w-3.5 h-3.5 text-[#86868B]" strokeWidth={1.7} />
+                      <Lock
+                        className="w-3.5 h-3.5 text-[#86868B]"
+                        strokeWidth={1.7}
+                      />
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-[#86868B] tracking-tight">
@@ -173,12 +187,12 @@ export default function PerfilPage() {
         {/* 1. PROFILE HERO & AVATAR */}
         <section className="rounded-3xl bg-[#111114] border border-[#222227] p-6 sm:p-8">
           <div className="flex flex-col md:flex-row items-center md:items-start gap-7">
-            {/* Granizado SVG Avatar strictly colored by equipped palette swatch */}
+            {/* Multi-Color Granizado SVG Avatar (1..4 equipped colors) */}
             <div className="flex flex-col items-center gap-2.5 shrink-0">
               <GraniAvatar
                 totalReviews={currentUserRank.totalReviews}
                 branch={currentUserRank.dominantBranch}
-                colorId={equippedColorId}
+                colorIds={equippedColorIds}
                 unlockedColorIds={currentUserRank.unlockedColorIds}
                 isIceGod={currentUserRank.isIceGod}
                 size="xl"
@@ -186,13 +200,21 @@ export default function PerfilPage() {
               />
 
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#09090D] border border-[#222227] text-[11px] text-[#A8A8B0]">
-                {equippedSwatch ? (
+                {equippedSwatches.length > 0 ? (
                   <>
-                    <span
-                      className="w-2.5 h-2.5 rounded-full"
-                      style={{ backgroundColor: equippedSwatch.topHex }}
-                    />
-                    <span>{equippedSwatch.shortLabel} equipado</span>
+                    <span className="inline-flex items-center -space-x-1">
+                      {equippedSwatches.map((sw) => (
+                        <span
+                          key={sw.id}
+                          className="w-2.5 h-2.5 rounded-full border border-[#09090D]"
+                          style={{ backgroundColor: sw.topHex }}
+                        />
+                      ))}
+                    </span>
+                    <span className="font-mono text-[#F5F5F7]">
+                      {equippedColorIds.length}/{maxAvatarColors}
+                    </span>
+                    <span>en tu vaso</span>
                   </>
                 ) : (
                   <>
@@ -203,7 +225,7 @@ export default function PerfilPage() {
               </span>
             </div>
 
-            {/* User Identity & Stats (zero threshold spoilers) */}
+            {/* User Identity & Stats */}
             <div className="flex-1 w-full text-center md:text-left">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
@@ -219,7 +241,10 @@ export default function PerfilPage() {
                 </div>
 
                 <div className="flex items-center justify-center md:justify-end gap-2">
-                  <TasterRankPill rank={currentUserRank} />
+                  <TasterRankPill
+                    rank={currentUserRank}
+                    viewerRank={currentUserRank}
+                  />
                   <button
                     type="button"
                     onClick={() => openRateModal()}
@@ -241,7 +266,10 @@ export default function PerfilPage() {
                 </div>
                 <div className="p-3.5 rounded-2xl bg-[#0A0A0E] border border-[#222227]">
                   <p className="text-[11px] text-[#86868B] inline-flex items-center gap-1">
-                    <Cherry className="w-3 h-3 text-[#FF2E5B]" strokeWidth={1.7} />
+                    <Cherry
+                      className="w-3 h-3 text-[#FF2E5B]"
+                      strokeWidth={1.7}
+                    />
                     <span>Dulces</span>
                   </p>
                   <p className="mt-1 font-mono text-xl font-bold text-[#F5F5F7]">
@@ -250,7 +278,10 @@ export default function PerfilPage() {
                 </div>
                 <div className="p-3.5 rounded-2xl bg-[#0A0A0E] border border-[#222227]">
                   <p className="text-[11px] text-[#86868B] inline-flex items-center gap-1">
-                    <Citrus className="w-3 h-3 text-[#00D1FF]" strokeWidth={1.7} />
+                    <Citrus
+                      className="w-3 h-3 text-[#00D1FF]"
+                      strokeWidth={1.7}
+                    />
                     <span>Michelados</span>
                   </p>
                   <p className="mt-1 font-mono text-xl font-bold text-[#F5F5F7]">
@@ -259,11 +290,11 @@ export default function PerfilPage() {
                 </div>
               </div>
 
-              {/* Subtle status banner without revealing required review counts */}
+              {/* Subtle status banner without leaking locked rank names */}
               <div className="mt-4 px-4 py-3 rounded-2xl bg-[#0A0A0E] border border-[#222227] flex items-center justify-between gap-3 text-left">
                 <span className="text-xs text-[#A8A8B0]">
                   {currentUserRank.isIceGod
-                    ? `Trono #${currentUserRank.godLeaderboardPosition} Dios del Hielo activo con Corona Roja.`
+                    ? `Top #${currentUserRank.godLeaderboardPosition} Oficial · ${currentUserRank.title} activo con Corona Roja.`
                     : 'Los siguientes rangos son secretos: sigue votando con foto real para revelarlos.'}
                 </span>
                 <Lock
@@ -275,9 +306,9 @@ export default function PerfilPage() {
           </div>
         </section>
 
-        {/* 2. PALETA DE COLORES DEL AVATAR (SOLO DESBLOQUEABLES POR RESEÑA) */}
+        {/* 2. PALETA VISUAL DE 20 COLORES DEL AVATAR (LÍMITE DINÁMICO Math.min(unlocked, 4)) */}
         <section className="rounded-3xl bg-[#111114] border border-[#222227] p-6 sm:p-7">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 border-b border-[#222227]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#222227]">
             <div>
               <div className="flex items-center gap-2">
                 <Palette className="w-4 h-4 text-[#00D1FF]" strokeWidth={1.7} />
@@ -286,87 +317,94 @@ export default function PerfilPage() {
                 </h2>
               </div>
               <p className="mt-1 text-xs text-[#86868B]">
-                Solo puedes equipar los colores que hayas elegido en la paleta al
-                publicar tus reseñas reales.
+                {maxAvatarColors === 0
+                  ? 'Califica un granizado con foto real para desbloquear tus primeros colores.'
+                  : `Combina hasta ${maxAvatarColors} ${maxAvatarColors === 1 ? 'color desbloqueado' : 'colores desbloqueados'} al mismo tiempo en tu vaso.`}
               </p>
             </div>
 
-            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#0A0A0E] border border-[#222227] font-mono text-xs text-[#F5F5F7] self-start sm:self-auto">
-              {currentUserRank.unlockedColorIds.length} /{' '}
-              {GRANI_FLAVOR_PALETTE.length} colores
-            </span>
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#0A0A0E] border border-[#222227] font-mono text-[11px] text-[#86868B]">
+                {currentUserRank.unlockedColorIds.length}/
+                {GRANI_FLAVOR_PALETTE.length} desbloqueados
+              </span>
+
+              <span
+                className={`inline-flex items-center px-3 py-1 rounded-full border font-mono text-xs font-semibold tabular-nums ${
+                  isAvatarLimitReached
+                    ? 'bg-[#00D1FF]/15 border-[#00D1FF]/55 text-[#00D1FF]'
+                    : 'bg-[#0A0A0E] border-[#222227] text-[#F5F5F7]'
+                }`}
+              >
+                {equippedColorIds.length}/{maxAvatarColors}
+              </span>
+            </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            {GRANI_FLAVOR_PALETTE.map((swatch) => {
+          <div
+            role="group"
+            aria-label="Personalización de colores del avatar"
+            className="mt-5 grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-10 gap-3"
+          >
+            {GRANI_FLAVOR_PALETTE.map((swatch, index) => {
               const isUnlocked = unlockedColorSet.has(swatch.id);
-              const isEquipped = isUnlocked && equippedColorId === swatch.id;
+              const equippedIndex = equippedColorIds.indexOf(swatch.id);
+              const isEquipped = isUnlocked && equippedIndex !== -1;
+              const isBlockedByLimit =
+                isUnlocked && !isEquipped && isAvatarLimitReached;
 
               return (
                 <button
                   key={swatch.id}
                   type="button"
-                  disabled={!isUnlocked}
+                  disabled={!isUnlocked || isBlockedByLimit}
+                  aria-pressed={isEquipped}
+                  aria-label={`Color ${index + 1}`}
                   onClick={() => {
-                    if (isUnlocked) equipAvatarColor(swatch.id);
+                    if (isUnlocked) toggleAvatarColor(swatch.id);
                   }}
-                  className={`text-left p-3.5 rounded-2xl border transition-all flex flex-col justify-between gap-3 ${
+                  className={`relative p-3 rounded-2xl border transition-all flex flex-col items-center justify-center gap-2 ${
                     isEquipped
-                      ? 'bg-[#171722] border-[#00D1FF]/70 ring-1 ring-[#00D1FF]/35'
-                      : isUnlocked
-                        ? 'bg-[#0C0C11] border-[#292935] hover:border-[#3E3E50] active:scale-[0.99]'
-                        : 'bg-[#08080B]/70 border-[#1A1A22] opacity-65 cursor-not-allowed'
+                      ? 'bg-[#171722] border-[#00D1FF]/75 ring-1 ring-[#00D1FF]/35 active:scale-95'
+                      : isUnlocked && !isBlockedByLimit
+                        ? 'bg-[#0C0C11] border-[#292935] hover:border-[#3E3E50] active:scale-95'
+                        : isBlockedByLimit
+                          ? 'bg-[#09090D] border-[#1A1A22] opacity-35 cursor-not-allowed'
+                          : 'bg-[#08080B]/70 border-[#1A1A22] opacity-45 cursor-not-allowed'
                   }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2.5">
-                      <span
-                        className={`w-8 h-8 rounded-full flex items-center justify-center border ${
-                          isUnlocked
-                            ? 'border-[#F5F5F7]/30'
-                            : 'border-[#262630] grayscale opacity-55'
+                  <span
+                    className={`w-10 h-10 rounded-full flex items-center justify-center border transition-transform ${
+                      isEquipped
+                        ? 'scale-105 border-[#F5F5F7]/70 ring-2 ring-[#F5F5F7]/75 ring-offset-2 ring-offset-[#171722]'
+                        : isUnlocked
+                          ? 'border-[#F5F5F7]/25'
+                          : 'border-[#262630] grayscale opacity-45'
+                    }`}
+                    style={{
+                      background: `linear-gradient(155deg, ${swatch.topHex} 0%, ${swatch.midHex} 55%, ${swatch.bottomHex} 100%)`,
+                    }}
+                  >
+                    {isEquipped ? (
+                      <Check
+                        className={`w-4 h-4 ${
+                          swatch.isLight ? 'text-[#050507]' : 'text-[#F5F5F7]'
                         }`}
-                        style={{
-                          background: `linear-gradient(155deg, ${swatch.topHex} 0%, ${swatch.midHex} 55%, ${swatch.bottomHex} 100%)`,
-                        }}
-                      >
-                        {!isUnlocked && (
-                          <Lock
-                            className="w-3.5 h-3.5 text-[#F5F5F7]"
-                            strokeWidth={2}
-                          />
-                        )}
-                      </span>
+                        strokeWidth={2.6}
+                      />
+                    ) : !isUnlocked ? (
+                      <Lock
+                        className="w-3.5 h-3.5 text-[#F5F5F7]"
+                        strokeWidth={2}
+                      />
+                    ) : null}
+                  </span>
 
-                      {isEquipped ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#00D1FF]/15 text-[#00D1FF] text-[10px] font-semibold">
-                          <Check className="w-3 h-3" strokeWidth={2.2} />
-                          Equipado
-                        </span>
-                      ) : isUnlocked ? (
-                        <span className="px-2 py-0.5 rounded-full bg-[#191923] text-[#A8A8B0] text-[10px] font-medium">
-                          Equipar
-                        </span>
-                      ) : (
-                        <Lock
-                          className="w-3.5 h-3.5 text-[#86868B]"
-                          strokeWidth={1.6}
-                        />
-                      )}
-                    </div>
-
-                    <p className="text-xs font-semibold text-[#F5F5F7] leading-snug">
-                      {swatch.name}
-                    </p>
-                  </div>
-
-                  <p className="text-[11px] text-[#86868B] leading-snug pt-2 border-t border-[#181820]">
-                    {isUnlocked
-                      ? isEquipped
-                        ? 'Color activo en tu vaso'
-                        : 'Toca para pintar tu vaso'
-                      : 'Reseña un granizado de este color para desbloquearlo'}
-                  </p>
+                  {isEquipped && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#00D1FF]/15 text-[#00D1FF] font-mono text-[10px] font-bold leading-none">
+                      #{equippedIndex + 1}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -383,7 +421,7 @@ export default function PerfilPage() {
               </h2>
             </div>
             <span className="text-xs text-[#86868B]">
-              Los requisitos de cada nivel permanecen ocultos hasta desbloquearse
+              Los nombres y requisitos permanecen ocultos hasta desbloquearse
             </span>
           </div>
 
@@ -392,7 +430,8 @@ export default function PerfilPage() {
               const isUnlocked = tier.requiresTopThree
                 ? currentUserRank.isIceGod
                 : currentUserRank.unlockedOrder >= tier.order;
-              const isCurrent = isUnlocked && currentUserRank.title === tier.title;
+              const isCurrent =
+                isUnlocked && currentUserRank.title === tier.title;
 
               if (!isUnlocked) {
                 return (
@@ -493,6 +532,8 @@ export default function PerfilPage() {
                   key={rev.id}
                   review={rev}
                   viewerUserId={user?.id ?? null}
+                  viewerRank={currentUserRank}
+                  viewerEquippedColorIds={equippedColorIds}
                   onRequireLogin={openLoginModal}
                 />
               ))}
@@ -503,8 +544,8 @@ export default function PerfilPage() {
                 Todavía no has subido tu primera foto
               </p>
               <p className="mt-1 text-xs text-[#86868B]">
-                Estrena tu vaso, escoge el color de tu granizado y desbloquea tu
-                primer rango con tu primer voto.
+                Estrena tu vaso, escoge los colores de tu granizado y desbloquea
+                tu primer rango con tu primer voto.
               </p>
               <button
                 type="button"

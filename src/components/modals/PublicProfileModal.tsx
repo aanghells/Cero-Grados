@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  Check,
   Cherry,
   Citrus,
   Lock,
@@ -18,6 +19,7 @@ import {
   GRANI_FLAVOR_PALETTE,
   computeTasterRank,
   getFlavorSwatch,
+  getMaxAllowedAvatarColors,
 } from '@/lib/gamification';
 import {
   CommunityReviewCardData,
@@ -43,11 +45,16 @@ export function PublicProfileModal({
   onVoteSpot,
 }: PublicProfileModalProps) {
   const { user } = useAuth();
-  const { tasterRanksByUserId, authorNamesByUserId } = useCeroPlatform();
+  const {
+    tasterRanksByUserId,
+    authorNamesByUserId,
+    currentUserRank,
+    equippedColorIds,
+  } = useCeroPlatform();
 
   const [userReviews, setUserReviews] = useState<CommunityReviewCardData[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
-  const [previewColorId, setPreviewColorId] = useState<string | null>(null);
+  const [previewColorIds, setPreviewColorIds] = useState<string[] | null>(null);
 
   const authorRank = targetUserId
     ? (tasterRanksByUserId[targetUserId] ??
@@ -57,11 +64,7 @@ export function PublicProfileModal({
         micheladoCount: userReviews.filter((r) => r.category === 'MICHELADO')
           .length,
         unlockedColorIds: Array.from(
-          new Set(
-            userReviews
-              .map((r) => r.flavorColor)
-              .filter((c): c is string => Boolean(c))
-          )
+          new Set(userReviews.flatMap((r) => r.flavorColors))
         ),
       }))
     : null;
@@ -69,13 +72,11 @@ export function PublicProfileModal({
   useEffect(() => {
     if (!targetUserId) {
       setUserReviews([]);
-      setPreviewColorId(null);
+      setPreviewColorIds(null);
       return;
     }
 
-    const rankColors =
-      tasterRanksByUserId[targetUserId]?.unlockedColorIds ?? [];
-    setPreviewColorId(rankColors[0] ?? null);
+    setPreviewColorIds(null);
 
     if (!IS_BACKEND_CONFIGURED) return;
 
@@ -90,10 +91,6 @@ export function PublicProfileModal({
       .then((rows) => {
         if (cancelled) return;
         setUserReviews(rows);
-        if (!rankColors[0]) {
-          const firstColor = rows.find((r) => r.flavorColor)?.flavorColor ?? null;
-          setPreviewColorId(firstColor);
-        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -122,10 +119,32 @@ export function PublicProfileModal({
     'Catador Cero Grados';
 
   const unlockedSet = new Set(authorRank.unlockedColorIds);
-  const activeColorId =
-    previewColorId && unlockedSet.has(previewColorId)
-      ? previewColorId
-      : (authorRank.unlockedColorIds[0] ?? null);
+  const maxAllowed = getMaxAllowedAvatarColors(
+    authorRank.unlockedColorIds.length
+  );
+
+  const defaultColorIds =
+    user?.id === targetUserId && equippedColorIds.length > 0
+      ? equippedColorIds.slice(0, maxAllowed)
+      : authorRank.unlockedColorIds.slice(0, maxAllowed);
+
+  const activeColorIds =
+    previewColorIds !== null
+      ? previewColorIds.filter((id) => unlockedSet.has(id)).slice(0, maxAllowed)
+      : defaultColorIds;
+
+  const isPreviewLimitReached =
+    maxAllowed > 0 && activeColorIds.length >= maxAllowed;
+
+  const handleTogglePreviewColor = (colorId: string) => {
+    if (!unlockedSet.has(colorId)) return;
+    const current = activeColorIds;
+    if (current.includes(colorId)) {
+      setPreviewColorIds(current.filter((id) => id !== colorId));
+    } else if (current.length < maxAllowed) {
+      setPreviewColorIds([...current, colorId]);
+    }
+  };
 
   return (
     <div
@@ -158,7 +177,7 @@ export function PublicProfileModal({
           <GraniAvatar
             totalReviews={authorRank.totalReviews}
             branch={authorRank.dominantBranch}
-            colorId={activeColorId}
+            colorIds={activeColorIds}
             unlockedColorIds={authorRank.unlockedColorIds}
             isIceGod={authorRank.isIceGod}
             size="lg"
@@ -175,7 +194,7 @@ export function PublicProfileModal({
               </div>
 
               <div className="mt-2 flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                <TasterRankPill rank={authorRank} />
+                <TasterRankPill rank={authorRank} viewerRank={currentUserRank} />
                 <span className="px-2.5 py-0.5 rounded-full bg-[#0A0A0E] border border-[#222227] font-mono text-[11px] text-[#A8A8B0]">
                   {authorRank.totalReviews}{' '}
                   {authorRank.totalReviews === 1 ? 'reseña' : 'reseñas'}
@@ -183,53 +202,68 @@ export function PublicProfileModal({
               </div>
             </div>
 
-            {/* Unlocked Palette Swatches Showcase */}
+            {/* Unlocked Palette Swatches Showcase (20 colors, zero flavor names) */}
             <div className="p-3 rounded-2xl bg-[#0A0A0E] border border-[#222227]">
-              <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#A8A8B0]">
-                  <Palette className="w-3.5 h-3.5 text-[#00D1FF]" strokeWidth={1.6} />
-                  <span>Colores desbloqueados</span>
+                  <Palette
+                    className="w-3.5 h-3.5 text-[#00D1FF]"
+                    strokeWidth={1.6}
+                  />
+                  <span>
+                    Colores desbloqueados ({authorRank.unlockedColorIds.length}/
+                    {GRANI_FLAVOR_PALETTE.length})
+                  </span>
                 </span>
-                <span className="font-mono text-[11px] text-[#86868B]">
-                  {authorRank.unlockedColorIds.length}/
-                  {GRANI_FLAVOR_PALETTE.length}
-                </span>
+                {maxAllowed > 0 && (
+                  <span className="font-mono text-[11px] text-[#F5F5F7]">
+                    {activeColorIds.length}/{maxAllowed}
+                  </span>
+                )}
               </div>
 
-              <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                {GRANI_FLAVOR_PALETTE.map((swatch) => {
+              <div className="grid grid-cols-10 gap-2">
+                {GRANI_FLAVOR_PALETTE.map((swatch, idx) => {
                   const unlocked = unlockedSet.has(swatch.id);
-                  const active = unlocked && activeColorId === swatch.id;
+                  const active = unlocked && activeColorIds.includes(swatch.id);
+                  const blockedByCap =
+                    unlocked && !active && isPreviewLimitReached;
+
                   return (
                     <button
                       key={swatch.id}
                       type="button"
-                      disabled={!unlocked}
-                      onClick={() => {
-                        if (unlocked) setPreviewColorId(swatch.id);
-                      }}
-                      title={
-                        unlocked
-                          ? `${swatch.name} (desbloqueado)`
-                          : `${swatch.name} (bloqueado)`
-                      }
-                      className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform ${
+                      disabled={!unlocked || blockedByCap}
+                      onClick={() => handleTogglePreviewColor(swatch.id)}
+                      aria-label={`Color ${idx + 1}`}
+                      className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform mx-auto ${
                         active
                           ? 'scale-110 ring-2 ring-[#F5F5F7] ring-offset-2 ring-offset-[#0A0A0E]'
-                          : unlocked
+                          : unlocked && !blockedByCap
                             ? 'hover:scale-105 opacity-95'
-                            : 'opacity-25 grayscale cursor-not-allowed border border-[#2A2A34]'
+                            : unlocked && blockedByCap
+                              ? 'opacity-35 cursor-not-allowed'
+                              : 'opacity-20 grayscale cursor-not-allowed border border-[#2A2A34]'
                       }`}
                       style={{
                         background: `linear-gradient(155deg, ${swatch.topHex} 0%, ${swatch.midHex} 55%, ${swatch.bottomHex} 100%)`,
                       }}
                     >
-                      {!unlocked && (
+                      {active ? (
+                        <Check
+                          className={`w-3 h-3 ${
+                            swatch.isLight
+                              ? 'text-[#050507]'
+                              : 'text-[#F5F5F7]'
+                          }`}
+                          strokeWidth={2.6}
+                        />
+                      ) : !unlocked ? (
                         <Lock
                           className="w-2.5 h-2.5 text-[#F5F5F7]"
                           strokeWidth={2}
                         />
-                      )}
+                      ) : null}
                     </button>
                   );
                 })}
@@ -261,7 +295,10 @@ export function PublicProfileModal({
             <div className="space-y-3">
               {userReviews.map((rev) => {
                 const isDulce = rev.category === 'DULCE';
-                const swatch = getFlavorSwatch(rev.flavorColor);
+                const swatches = rev.flavorColors
+                  .map((id) => getFlavorSwatch(id))
+                  .filter((s): s is NonNullable<typeof s> => Boolean(s));
+
                 return (
                   <article
                     key={rev.id}
@@ -335,13 +372,18 @@ export function PublicProfileModal({
                           </span>
                         )}
 
-                        {swatch && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#15151C] border border-[#24242F] text-[10px] text-[#A8A8B0]">
-                            <span
-                              className="w-2 h-2 rounded-full"
-                              style={{ backgroundColor: swatch.topHex }}
-                            />
-                            <span>{swatch.shortLabel}</span>
+                        {swatches.length > 0 && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#15151C] border border-[#24242F]"
+                            aria-label="Colores del granizado"
+                          >
+                            {swatches.map((sw) => (
+                              <span
+                                key={sw.id}
+                                className="w-2 h-2 rounded-full border border-[#F5F5F7]/20"
+                                style={{ backgroundColor: sw.topHex }}
+                              />
+                            ))}
                           </span>
                         )}
                       </div>

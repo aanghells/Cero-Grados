@@ -3,7 +3,12 @@
 import React, { useState } from 'react';
 import { Cherry, Citrus, Flame, MapPin, Star } from 'lucide-react';
 import type { ReactionType } from '@/lib/db.types';
-import { DRINK_TYPE_LABELS, getFlavorSwatch } from '@/lib/gamification';
+import {
+  DRINK_TYPE_LABELS,
+  TasterRankInfo,
+  getFlavorSwatch,
+  getMaxAllowedAvatarColors,
+} from '@/lib/gamification';
 import {
   CommunityReviewCardData,
   toggleReviewReaction,
@@ -18,6 +23,8 @@ import {
 interface CommunityReviewCardProps {
   review: CommunityReviewCardData;
   viewerUserId: string | null;
+  viewerRank?: TasterRankInfo | null;
+  viewerEquippedColorIds?: string[];
   onRequireLogin: () => void;
   onVoteSpot?: (spotId: string) => void;
   onInspectAuthor?: (authorId: string, authorName: string) => void;
@@ -47,6 +54,8 @@ function formatRelativeDate(iso: string): string {
 export function CommunityReviewCard({
   review,
   viewerUserId,
+  viewerRank = null,
+  viewerEquippedColorIds,
   onRequireLogin,
   onVoteSpot,
   onInspectAuthor,
@@ -55,9 +64,20 @@ export function CommunityReviewCard({
   const [pendingType, setPendingType] = useState<ReactionType | null>(null);
 
   const isDulce = review.category === 'DULCE';
-  const reviewSwatch = getFlavorSwatch(review.flavorColor);
-  const avatarColorId =
-    review.authorRank.unlockedColorIds[0] ?? review.flavorColor ?? null;
+  const reviewSwatches = review.flavorColors
+    .map((id) => getFlavorSwatch(id))
+    .filter((s): s is NonNullable<typeof s> => Boolean(s));
+
+  const authorUnlocked = review.authorRank.unlockedColorIds;
+  const authorMaxColors = getMaxAllowedAvatarColors(authorUnlocked.length);
+  const avatarColorIds =
+    viewerUserId &&
+    viewerUserId === review.authorId &&
+    viewerEquippedColorIds !== undefined
+      ? viewerEquippedColorIds
+      : authorUnlocked.length > 0
+        ? authorUnlocked.slice(0, authorMaxColors)
+        : review.flavorColors;
 
   const handleToggle = async (type: ReactionType) => {
     if (!viewerUserId) {
@@ -71,7 +91,6 @@ export function CommunityReviewCard({
       ? reactions.viewerQueChimba
       : reactions.viewerEstaSuave;
 
-    // Optimistic UI update
     const previous = reactions;
     setReactions((curr) => {
       if (isChimba) {
@@ -114,7 +133,7 @@ export function CommunityReviewCard({
       <GraniAvatar
         totalReviews={review.authorRank.totalReviews}
         branch={review.authorRank.dominantBranch}
-        colorId={avatarColorId}
+        colorIds={avatarColorIds}
         unlockedColorIds={review.authorRank.unlockedColorIds}
         isIceGod={review.authorRank.isIceGod}
         size="sm"
@@ -136,7 +155,11 @@ export function CommunityReviewCard({
         </div>
 
         <div className="mt-1 flex items-center gap-2 flex-wrap">
-          <TasterRankPill rank={review.authorRank} compact />
+          <TasterRankPill
+            rank={review.authorRank}
+            viewerRank={viewerRank}
+            compact
+          />
           <span className="text-[11px] text-[#86868B]">
             {formatRelativeDate(review.createdAt)}
           </span>
@@ -148,7 +171,7 @@ export function CommunityReviewCard({
   return (
     <article className="rounded-3xl bg-[#111114] border border-[#222227] overflow-hidden flex flex-col justify-between">
       <div>
-        {/* Author Header (Clickable to open PublicProfileModal when onInspectAuthor is passed) */}
+        {/* Author Header */}
         <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
           {onInspectAuthor && review.authorId ? (
             <button
@@ -177,7 +200,7 @@ export function CommunityReviewCard({
           </div>
         </div>
 
-        {/* Spot Info + Category + Drink Type + Flavor Color */}
+        {/* Spot Info + Category + Drink Type + Visual Color Dots (no flavor text) */}
         <div className="px-4 sm:px-5 pb-3 space-y-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="min-w-0 flex items-center gap-1.5 text-xs text-[#86868B]">
@@ -213,13 +236,18 @@ export function CommunityReviewCard({
                 </span>
               )}
 
-              {reviewSwatch && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0A0A0E] border border-[#222227] text-[11px] text-[#A8A8B0]">
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: reviewSwatch.topHex }}
-                  />
-                  <span>{reviewSwatch.shortLabel}</span>
+              {reviewSwatches.length > 0 && (
+                <span
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#0A0A0E] border border-[#222227]"
+                  aria-label="Colores del granizado"
+                >
+                  {reviewSwatches.map((sw) => (
+                    <span
+                      key={sw.id}
+                      className="w-2.5 h-2.5 rounded-full border border-[#F5F5F7]/20"
+                      style={{ backgroundColor: sw.topHex }}
+                    />
+                  ))}
                 </span>
               )}
             </div>
