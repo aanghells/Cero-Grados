@@ -4,6 +4,7 @@ import {
   MunicipalityFilter,
   RankedGraniLocation,
 } from '@/data/locations';
+import type { DrinkType } from '@/lib/db.types';
 
 export type Municipality = MunicipalityFilter;
 export type SpotMunicipality = Exclude<MunicipalityFilter, 'Todos'>;
@@ -24,10 +25,12 @@ export interface VerifiedRatingPayload {
   spotName: string;
   municipality: string;
   category: GraniCategory;
+  drinkType: DrinkType;
+  flavorColor: string;
   suggestedSpot?: SuggestedNewSpotInput;
   metrics: SpotMetrics;
   comment: string;
-  /** Compressed WebP (≤80 KB) as a `data:` URL, stored in `reviews.photo_url`. */
+  /** Compressed WebP (<=80 KB) as a `data:` URL, stored in `reviews.photo_url`. */
   photoDataUrl: string;
   compressedPhotoBlob: Blob;
   originalFileName: string;

@@ -90,7 +90,6 @@ body {
   border: none !important;
 }
 
-/* Pure Obsidian (#050507 / #111114) & Cold Slate color grading applied strictly to OSM tiles */
 .cero-leaflet-map .leaflet-tile-pane {
-  filter: url(#cero-obsidian-map);
+  background-color: #050507;
 }

@@ -22,9 +22,10 @@ interface MetricBarProps {
   label: string;
   value: number;
   tone: 'cherry' | 'cyan' | 'light';
+  emptyText?: string;
 }
 
-function MetricBar({ label, value, tone }: MetricBarProps) {
+function MetricBar({ label, value, tone, emptyText = '0.0' }: MetricBarProps) {
   const percentage = Math.min(100, Math.max(0, (value / 5) * 100));
   const barColor =
     tone === 'cherry'
@@ -35,7 +36,7 @@ function MetricBar({ label, value, tone }: MetricBarProps) {
 
   return (
     <div className="flex items-center gap-3 text-xs">
-      <span className="w-24 text-[#86868B] shrink-0 truncate">{label}</span>
+      <span className="w-28 text-[#86868B] shrink-0 truncate">{label}</span>
       <div className="flex-1 h-1 rounded-full bg-[#1B1B20] overflow-hidden">
         <div
           className={`h-full rounded-full ${barColor} transition-all duration-500`}
@@ -43,7 +44,7 @@ function MetricBar({ label, value, tone }: MetricBarProps) {
         />
       </div>
       <span className="w-7 text-right font-mono text-[11px] text-[#F5F5F7] tabular-nums shrink-0">
-        {value > 0 ? value.toFixed(1) : '0.0'}
+        {value > 0 ? value.toFixed(1) : emptyText}
       </span>
     </div>
   );
@@ -207,7 +208,7 @@ export function SpotCard({
               tone="cyan"
             />
             <MetricBar
-              label="Mejor Sabor"
+              label="Calidad de Sabor"
               value={spot.metrics.sabor}
               tone="cherry"
             />
@@ -215,6 +216,7 @@ export function SpotCard({
               label="Licor"
               value={spot.metrics.licor}
               tone="cherry"
+              emptyText={hasVotes ? 'N/A' : '0.0'}
             />
             <MetricBar
               label="Precio"

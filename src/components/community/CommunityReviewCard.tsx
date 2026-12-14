@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Cherry, Citrus, Flame, MapPin, Star } from 'lucide-react';
 import type { ReactionType } from '@/lib/db.types';
+import { DRINK_TYPE_LABELS, getFlavorSwatch } from '@/lib/gamification';
 import {
   CommunityReviewCardData,
   toggleReviewReaction,
@@ -19,6 +20,7 @@ interface CommunityReviewCardProps {
   viewerUserId: string | null;
   onRequireLogin: () => void;
   onVoteSpot?: (spotId: string) => void;
+  onInspectAuthor?: (authorId: string, authorName: string) => void;
 }
 
 function formatRelativeDate(iso: string): string {
@@ -47,11 +49,15 @@ export function CommunityReviewCard({
   viewerUserId,
   onRequireLogin,
   onVoteSpot,
+  onInspectAuthor,
 }: CommunityReviewCardProps) {
   const [reactions, setReactions] = useState(review.reactions);
   const [pendingType, setPendingType] = useState<ReactionType | null>(null);
 
   const isDulce = review.category === 'DULCE';
+  const reviewSwatch = getFlavorSwatch(review.flavorColor);
+  const avatarColorId =
+    review.authorRank.unlockedColorIds[0] ?? review.flavorColor ?? null;
 
   const handleToggle = async (type: ReactionType) => {
     if (!viewerUserId) {
@@ -97,44 +103,67 @@ export function CommunityReviewCard({
         currentlyActive,
       });
     } catch {
-      // Revert optimistic state on failure
       setReactions(previous);
     } finally {
       setPendingType(null);
     }
   };
 
+  const authorIdentityContent = (
+    <>
+      <GraniAvatar
+        totalReviews={review.authorRank.totalReviews}
+        branch={review.authorRank.dominantBranch}
+        colorId={avatarColorId}
+        unlockedColorIds={review.authorRank.unlockedColorIds}
+        isIceGod={review.authorRank.isIceGod}
+        size="sm"
+        interactive={Boolean(onInspectAuthor)}
+      />
+
+      <div className="min-w-0 text-left">
+        <div className="flex items-center gap-1.5">
+          <span
+            className={`text-sm font-semibold text-[#F5F5F7] truncate ${
+              onInspectAuthor
+                ? 'group-hover/author:text-[#00D1FF] transition-colors'
+                : ''
+            }`}
+          >
+            {review.authorName}
+          </span>
+          {review.authorRank.isIceGod && <RedCrownIcon className="w-4 h-4" />}
+        </div>
+
+        <div className="mt-1 flex items-center gap-2 flex-wrap">
+          <TasterRankPill rank={review.authorRank} compact />
+          <span className="text-[11px] text-[#86868B]">
+            {formatRelativeDate(review.createdAt)}
+          </span>
+        </div>
+      </div>
+    </>
+  );
+
   return (
     <article className="rounded-3xl bg-[#111114] border border-[#222227] overflow-hidden flex flex-col justify-between">
       <div>
-        {/* Author Header */}
+        {/* Author Header (Clickable to open PublicProfileModal when onInspectAuthor is passed) */}
         <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <GraniAvatar
-              totalReviews={review.authorRank.totalReviews}
-              branch={review.authorRank.dominantBranch}
-              isIceGod={review.authorRank.isIceGod}
-              size="sm"
-            />
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-semibold text-[#F5F5F7] truncate">
-                  {review.authorName}
-                </span>
-                {review.authorRank.isIceGod && (
-                  <RedCrownIcon className="w-4 h-4" />
-                )}
-              </div>
-
-              <div className="mt-1 flex items-center gap-2 flex-wrap">
-                <TasterRankPill rank={review.authorRank} compact />
-                <span className="text-[11px] text-[#86868B]">
-                  {formatRelativeDate(review.createdAt)}
-                </span>
-              </div>
+          {onInspectAuthor && review.authorId ? (
+            <button
+              type="button"
+              onClick={() => onInspectAuthor(review.authorId, review.authorName)}
+              className="group/author flex items-center gap-3 min-w-0 focus:outline-none"
+              aria-label={`Ver perfil de ${review.authorName}`}
+            >
+              {authorIdentityContent}
+            </button>
+          ) : (
+            <div className="flex items-center gap-3 min-w-0">
+              {authorIdentityContent}
             </div>
-          </div>
+          )}
 
           {/* Score Pill */}
           <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0A0A0D] border border-[#222227] shrink-0">
@@ -148,32 +177,53 @@ export function CommunityReviewCard({
           </div>
         </div>
 
-        {/* Spot Info + Category */}
-        <div className="px-4 sm:px-5 pb-3 flex items-center justify-between gap-2 flex-wrap">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs text-[#86868B]">
-              <MapPin className="w-3.5 h-3.5 text-[#00D1FF] shrink-0" strokeWidth={1.6} />
+        {/* Spot Info + Category + Drink Type + Flavor Color */}
+        <div className="px-4 sm:px-5 pb-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="min-w-0 flex items-center gap-1.5 text-xs text-[#86868B]">
+              <MapPin
+                className="w-3.5 h-3.5 text-[#00D1FF] shrink-0"
+                strokeWidth={1.6}
+              />
               <span className="font-semibold text-[#F5F5F7] truncate">
                 {review.spotName}
               </span>
-              <span>· {review.municipality}</span>
+              <span className="shrink-0">· {review.municipality}</span>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+                  isDulce
+                    ? 'bg-[#FF2E5B]/10 border-[#FF2E5B]/35 text-[#FF7593]'
+                    : 'bg-[#00D1FF]/10 border-[#00D1FF]/35 text-[#6CE5FF]'
+                }`}
+              >
+                {isDulce ? (
+                  <Cherry className="w-3 h-3" strokeWidth={1.7} />
+                ) : (
+                  <Citrus className="w-3 h-3" strokeWidth={1.7} />
+                )}
+                <span>{isDulce ? 'Dulce' : 'Michelado'}</span>
+              </span>
+
+              {review.drinkType && (
+                <span className="px-2 py-0.5 rounded-full bg-[#0A0A0E] border border-[#222227] text-[11px] text-[#A8A8B0]">
+                  {DRINK_TYPE_LABELS[review.drinkType]}
+                </span>
+              )}
+
+              {reviewSwatch && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0A0A0E] border border-[#222227] text-[11px] text-[#A8A8B0]">
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ backgroundColor: reviewSwatch.topHex }}
+                  />
+                  <span>{reviewSwatch.shortLabel}</span>
+                </span>
+              )}
             </div>
           </div>
-
-          <span
-            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-              isDulce
-                ? 'bg-[#FF2E5B]/10 border-[#FF2E5B]/35 text-[#FF7593]'
-                : 'bg-[#00D1FF]/10 border-[#00D1FF]/35 text-[#6CE5FF]'
-            }`}
-          >
-            {isDulce ? (
-              <Cherry className="w-3 h-3" strokeWidth={1.7} />
-            ) : (
-              <Citrus className="w-3 h-3" strokeWidth={1.7} />
-            )}
-            <span>{isDulce ? 'Dulce' : 'Michelado'}</span>
-          </span>
         </div>
 
         {/* Optional Comment */}
@@ -246,7 +296,7 @@ export function CommunityReviewCard({
           </button>
         </div>
 
-        {onVoteSpot && !review.spotId.startsWith('suggested-') && (
+        {onVoteSpot && (
           <button
             type="button"
             onClick={() => onVoteSpot(review.spotId)}

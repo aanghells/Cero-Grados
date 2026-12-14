@@ -7,6 +7,11 @@ export const metadata: Metadata = {
   title: 'Cero Grados — El Ranking Más Chimba De Granizados En El Valle De Aburrá',
   description:
     'Votos reales con foto instantánea para encontrar los mejores granizados dulces y michelados de Medellín y el Valle de Aburrá.',
+  icons: {
+    icon: '/favicon.ico',
+    shortcut: '/favicon.ico',
+    apple: '/apple-touch-icon.png',
+  },
 };
 
 export const viewport: Viewport = {

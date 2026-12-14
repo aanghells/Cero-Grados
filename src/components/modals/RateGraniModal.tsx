@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Ban,
   Camera,
   Check,
   Cherry,
@@ -9,17 +10,25 @@ import {
   Citrus,
   Mail,
   MapPin,
+  Palette,
   Plus,
   Search,
   Star,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import type { RatingCreatedEvent } from '@/context/CeroPlatformContext';
 import {
   GraniCategory,
   MUNICIPALITIES,
   RankedGraniLocation,
 } from '@/data/locations';
+import type { DrinkType } from '@/lib/db.types';
+import {
+  DRINK_TYPE_LABELS,
+  GRANI_FLAVOR_PALETTE,
+  getFlavorSwatch,
+} from '@/lib/gamification';
 import { submitVerifiedRating } from '@/lib/spots-repository';
 import {
   CompressedPhotoResult,
@@ -32,12 +41,7 @@ interface RateGraniModalProps {
   spots: RankedGraniLocation[];
   preselectedSpotId?: string;
   onOpenLoginModal: () => void;
-  onRatingCreated?: (update: {
-    spotId: string;
-    category: GraniCategory;
-    metrics: SpotMetrics;
-    photoPreviewUrl: string;
-  }) => void;
+  onRatingCreated?: (update: RatingCreatedEvent) => void;
   onClose: () => void;
 }
 
@@ -45,9 +49,15 @@ const SPOT_MUNICIPALITIES = MUNICIPALITIES.filter(
   (m): m is SpotMunicipality => m !== 'Todos'
 );
 
+const DRINK_TYPE_OPTIONS: Array<{ value: DrinkType; label: string }> = [
+  { value: 'sin_azucar', label: DRINK_TYPE_LABELS.sin_azucar },
+  { value: 'sin_alcohol', label: DRINK_TYPE_LABELS.sin_alcohol },
+  { value: 'con_alcohol', label: DRINK_TYPE_LABELS.con_alcohol },
+];
+
 const CRITERIA_LIST: Array<{ key: keyof SpotMetrics; label: string }> = [
   { key: 'presentacion', label: 'Presentación' },
-  { key: 'sabor', label: 'Mejor Sabor' },
+  { key: 'sabor', label: 'Calidad de Sabor' },
   { key: 'licor', label: 'Licor' },
   { key: 'precio', label: 'Precio' },
   { key: 'atencion', label: 'Atención' },
@@ -57,6 +67,8 @@ interface StarRowProps {
   label: string;
   value: number;
   accentColor: string;
+  disabled?: boolean;
+  disabledHint?: string;
   onChange: (next: number) => void;
 }
 
@@ -64,45 +76,67 @@ function TactileStarRow({
   label,
   value,
   accentColor,
+  disabled = false,
+  disabledHint,
   onChange,
 }: StarRowProps) {
   const [hovered, setHovered] = useState<number | null>(null);
-  const displayValue = hovered ?? value;
+  const displayValue = disabled ? 0 : (hovered ?? value);
 
   return (
-    <div className="flex items-center justify-between py-2.5 px-3.5">
-      <span className="text-[13px] font-medium text-[#F5F5F7]">{label}</span>
+    <div
+      aria-disabled={disabled}
+      className={`flex items-center justify-between gap-2 py-2.5 px-3.5 transition-opacity ${
+        disabled ? 'opacity-50 select-none bg-[#08080B]' : ''
+      }`}
+    >
+      <div className="min-w-0">
+        <span className="block text-[13px] font-medium text-[#F5F5F7]">
+          {label}
+        </span>
+        {disabled && disabledHint && (
+          <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#86868B]">
+            <Ban className="w-3 h-3 text-[#86868B] shrink-0" strokeWidth={1.6} />
+            <span>{disabledHint}</span>
+          </span>
+        )}
+      </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         <div
-          className="flex items-center"
+          className={`flex items-center ${disabled ? 'pointer-events-none' : ''}`}
           onMouseLeave={() => setHovered(null)}
           role="radiogroup"
           aria-label={label}
         >
           {[1, 2, 3, 4, 5].map((starNumber) => {
-            const active = starNumber <= displayValue;
+            const active = !disabled && starNumber <= displayValue;
             return (
               <button
                 key={starNumber}
                 type="button"
                 role="radio"
-                aria-checked={value === starNumber}
+                disabled={disabled}
+                aria-checked={!disabled && value === starNumber}
                 aria-label={`${starNumber} de 5 en ${label}`}
-                onMouseEnter={() => setHovered(starNumber)}
+                onMouseEnter={() => {
+                  if (!disabled) setHovered(starNumber);
+                }}
                 onPointerDown={(e) => {
-                  if (e.pointerType === 'touch') {
+                  if (!disabled && e.pointerType === 'touch') {
                     onChange(starNumber);
                   }
                 }}
-                onClick={() => onChange(starNumber)}
-                className="p-1.5 -mx-0.5 focus:outline-none active:scale-90 transition-transform"
+                onClick={() => {
+                  if (!disabled) onChange(starNumber);
+                }}
+                className="p-1.5 -mx-0.5 focus:outline-none active:scale-90 disabled:cursor-not-allowed transition-transform"
               >
                 <Star
                   className="w-5 h-5 transition-colors duration-150"
                   strokeWidth={1.6}
                   style={{
-                    color: active ? accentColor : '#3A3A44',
+                    color: active ? accentColor : '#30303A',
                     fill: active ? accentColor : 'transparent',
                   }}
                 />
@@ -111,8 +145,8 @@ function TactileStarRow({
           })}
         </div>
 
-        <span className="w-6 text-right font-mono text-xs text-[#86868B] tabular-nums">
-          {value > 0 ? value : '—'}
+        <span className="w-7 text-right font-mono text-xs text-[#86868B] tabular-nums">
+          {disabled ? 'N/A' : value > 0 ? value : '—'}
         </span>
       </div>
     </div>
@@ -141,10 +175,11 @@ export function RateGraniModal({
     useState<SpotMunicipality>('Medellín');
   const [newSpotAddress, setNewSpotAddress] = useState('');
 
-  // Step 1: Category ('dulce' | 'michelado')
+  // Step 1: Category ('dulce' | 'michelado') + Drink Type
   const [category, setCategory] = useState<GraniCategory | null>(null);
+  const [drinkType, setDrinkType] = useState<DrinkType | null>(null);
 
-  // Step 2: 5 Tactile Star Ratings (1 to 5)
+  // Step 2: 5 Tactile Star Ratings + Granizado Flavor Color Palette
   const [metrics, setMetrics] = useState<SpotMetrics>({
     presentacion: 0,
     sabor: 0,
@@ -152,6 +187,7 @@ export function RateGraniModal({
     precio: 0,
     atencion: 0,
   });
+  const [flavorColor, setFlavorColor] = useState<string | null>(null);
 
   // Step 3: Real Photo
   const [compressedPhoto, setCompressedPhoto] =
@@ -204,9 +240,20 @@ export function RateGraniModal({
   if (!isOpen) return null;
 
   const selectedSpot = spots.find((s) => s.id === spotId) ?? spots[0];
+  const selectedSwatch = getFlavorSwatch(flavorColor);
   const starAccent = category === 'dulce' ? '#FF2E5B' : '#00D1FF';
+  const isNonAlcoholic = drinkType === 'sin_alcohol';
+
+  const handleDrinkTypeSelect = (nextType: DrinkType) => {
+    setErrorMessage(null);
+    setDrinkType(nextType);
+    if (nextType === 'sin_alcohol') {
+      setMetrics((prev) => ({ ...prev, licor: 0 }));
+    }
+  };
 
   const handleMetricChange = (key: keyof SpotMetrics, val: number) => {
+    if (key === 'licor' && isNonAlcoholic) return;
     setErrorMessage(null);
     setMetrics((prev) => ({ ...prev, [key]: val }));
   };
@@ -238,6 +285,8 @@ export function RateGraniModal({
     setSubmittedSpotName(null);
     setErrorMessage(null);
     setCategory(null);
+    setDrinkType(null);
+    setFlavorColor(null);
     setMetrics({
       presentacion: 0,
       sabor: 0,
@@ -269,9 +318,27 @@ export function RateGraniModal({
       return;
     }
 
-    const missingCriterion = CRITERIA_LIST.find((c) => metrics[c.key] === 0);
+    if (!drinkType) {
+      setErrorMessage(
+        'Elige qué tipo probaste (Sin azúcar, Sin alcohol o Con alcohol).'
+      );
+      return;
+    }
+
+    const missingCriterion = CRITERIA_LIST.find((c) => {
+      if (c.key === 'licor' && drinkType === 'sin_alcohol') return false;
+      return metrics[c.key] === 0;
+    });
+
     if (missingCriterion) {
       setErrorMessage(`Falta calificar ${missingCriterion.label}.`);
+      return;
+    }
+
+    if (!flavorColor) {
+      setErrorMessage(
+        'Escoge el color de tu granizado en la paleta para desbloquearlo en tu avatar.'
+      );
       return;
     }
 
@@ -289,6 +356,18 @@ export function RateGraniModal({
     const targetMunicipality = isSuggestingNew
       ? newSpotMunicipality
       : selectedSpot.municipality;
+    const suggestedPayload = isSuggestingNew
+      ? {
+          name: newSpotName.trim(),
+          municipality: newSpotMunicipality,
+          address: newSpotAddress.trim() || 'Por confirmar',
+        }
+      : undefined;
+
+    const normalizedMetrics: SpotMetrics = {
+      ...metrics,
+      licor: drinkType === 'sin_alcohol' ? 0 : metrics.licor,
+    };
 
     try {
       const result = await submitVerifiedRating({
@@ -296,14 +375,10 @@ export function RateGraniModal({
         spotName: targetSpotName,
         municipality: targetMunicipality,
         category,
-        suggestedSpot: isSuggestingNew
-          ? {
-              name: newSpotName.trim(),
-              municipality: newSpotMunicipality,
-              address: newSpotAddress.trim() || 'Por confirmar',
-            }
-          : undefined,
-        metrics,
+        drinkType,
+        flavorColor,
+        suggestedSpot: suggestedPayload,
+        metrics: normalizedMetrics,
         comment: comment.trim(),
         photoDataUrl: compressedPhoto.dataUrl,
         compressedPhotoBlob: compressedPhoto.blob,
@@ -314,11 +389,15 @@ export function RateGraniModal({
       });
 
       if (result.ok) {
-        if (!isSuggestingNew && onRatingCreated) {
+        if (onRatingCreated) {
           onRatingCreated({
-            spotId: selectedSpot.id,
+            spotId: result.resolvedSpotId,
+            isNewSuggestion: isSuggestingNew,
+            suggestedSpot: suggestedPayload,
             category,
-            metrics,
+            drinkType,
+            flavorColor,
+            metrics: normalizedMetrics,
             photoPreviewUrl: compressedPhoto.dataUrl,
           });
         }
@@ -360,7 +439,7 @@ export function RateGraniModal({
           </button>
         </div>
 
-        {/* Auth Gate: delegates to the single LoginModal (Gen 3 backend auth) */}
+        {/* Auth Gate */}
         {!user ? (
           <div className="py-6 space-y-4">
             <div>
@@ -399,7 +478,7 @@ export function RateGraniModal({
                 <span className="text-[#F5F5F7] font-medium">
                   {submittedSpotName}
                 </span>{' '}
-                ya suma en el ranking.
+                ya suma en el ranking y desbloqueó tu color en el perfil.
               </p>
             </div>
             <button
@@ -411,11 +490,11 @@ export function RateGraniModal({
             </button>
           </div>
         ) : (
-          /* 4-Step Tactile Voting Flow */
+          /* Tactile Voting Flow */
           <form onSubmit={handleSubmit} className="mt-4 space-y-5">
             {/* Compact Location Bar */}
             <div>
-              {!isPickerExpanded && !isSuggestingNew ? (
+              {!isPickerExpanded && !isSuggestingNew && selectedSpot ? (
                 <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-[#222227]">
                   <div className="flex items-center gap-2 min-w-0">
                     <MapPin
@@ -444,7 +523,7 @@ export function RateGraniModal({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-[#86868B]">
-                      {isSuggestingNew ? 'Nuevo local' : '¿Dónde lo probaste?'}
+                      {isSuggestingNew ? 'Agregar local nuevo' : '¿Dónde lo probaste?'}
                     </span>
                     <button
                       type="button"
@@ -455,7 +534,7 @@ export function RateGraniModal({
                       <span>
                         {isSuggestingNew
                           ? 'Elegir de la lista'
-                          : 'No está en la lista'}
+                          : 'Agregar local nuevo'}
                       </span>
                     </button>
                   </div>
@@ -467,7 +546,7 @@ export function RateGraniModal({
                         required
                         value={newSpotName}
                         onChange={(e) => setNewSpotName(e.target.value)}
-                        placeholder="Nombre del local"
+                        placeholder="Nombre del local (quedará disponible para todos)"
                         className="w-full px-3 py-2 rounded-lg bg-[#111114] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
                       />
                       <div className="grid grid-cols-2 gap-2">
@@ -490,7 +569,7 @@ export function RateGraniModal({
                           type="text"
                           value={newSpotAddress}
                           onChange={(e) => setNewSpotAddress(e.target.value)}
-                          placeholder="Barrio / sector"
+                          placeholder="Barrio / dirección"
                           className="w-full px-3 py-2 rounded-lg bg-[#111114] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
                         />
                       </div>
@@ -510,32 +589,50 @@ export function RateGraniModal({
                           className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#0A0A0D] border border-[#222227] focus:border-[#00D1FF] focus:outline-none text-xs text-[#F5F5F7]"
                         />
                       </div>
-                      <div className="max-h-32 overflow-y-auto rounded-xl bg-[#0A0A0D] border border-[#222227] divide-y divide-[#1A1A20]">
-                        {matchingSpots.map((spot) => {
-                          const isSelected = spot.id === spotId;
-                          return (
+                      <div className="max-h-36 overflow-y-auto rounded-xl bg-[#0A0A0D] border border-[#222227] divide-y divide-[#1A1A20]">
+                        {matchingSpots.length === 0 ? (
+                          <div className="px-3 py-3 text-center space-y-1.5">
+                            <p className="text-xs text-[#86868B]">
+                              No encontramos ese local.
+                            </p>
                             <button
-                              key={spot.id}
                               type="button"
                               onClick={() => {
-                                setSpotId(spot.id);
-                                setIsPickerExpanded(false);
+                                setNewSpotName(searchQuery.trim());
+                                setIsSuggestingNew(true);
                               }}
-                              className={`w-full px-3 py-2 text-left flex items-center justify-between text-xs transition-colors ${
-                                isSelected
-                                  ? 'bg-[#18181F] text-[#F5F5F7]'
-                                  : 'text-[#86868B] hover:bg-[#141419] hover:text-[#F5F5F7]'
-                              }`}
+                              className="text-xs font-semibold text-[#00D1FF] hover:underline"
                             >
-                              <span className="font-medium text-[#F5F5F7] truncate pr-2">
-                                {spot.name}
-                              </span>
-                              <span className="text-[11px] text-[#86868B] shrink-0">
-                                {spot.municipality}
-                              </span>
+                              + Agregar &ldquo;{searchQuery.trim() || 'nuevo local'}&rdquo;
                             </button>
-                          );
-                        })}
+                          </div>
+                        ) : (
+                          matchingSpots.map((spot) => {
+                            const isSelected = spot.id === spotId;
+                            return (
+                              <button
+                                key={spot.id}
+                                type="button"
+                                onClick={() => {
+                                  setSpotId(spot.id);
+                                  setIsPickerExpanded(false);
+                                }}
+                                className={`w-full px-3 py-2 text-left flex items-center justify-between text-xs transition-colors ${
+                                  isSelected
+                                    ? 'bg-[#18181F] text-[#F5F5F7]'
+                                    : 'text-[#86868B] hover:bg-[#141419] hover:text-[#F5F5F7]'
+                                }`}
+                              >
+                                <span className="font-medium text-[#F5F5F7] truncate pr-2">
+                                  {spot.name}
+                                </span>
+                                <span className="text-[11px] text-[#86868B] shrink-0">
+                                  {spot.municipality}
+                                </span>
+                              </button>
+                            );
+                          })
+                        )}
                       </div>
                     </div>
                   )}
@@ -556,7 +653,7 @@ export function RateGraniModal({
                     setCategory('dulce');
                     setErrorMessage(null);
                   }}
-                  className={`flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl border text-sm font-semibold tracking-tight transition-all active:scale-[0.98] ${
+                  className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl border text-sm font-semibold tracking-tight transition-all active:scale-[0.98] ${
                     category === 'dulce'
                       ? 'bg-[#FF2E5B]/12 border-[#FF2E5B] text-[#F5F5F7]'
                       : 'bg-[#0A0A0D] border-[#222227] text-[#86868B] hover:text-[#F5F5F7] hover:border-[#32323A]'
@@ -579,7 +676,7 @@ export function RateGraniModal({
                     setCategory('michelado');
                     setErrorMessage(null);
                   }}
-                  className={`flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl border text-sm font-semibold tracking-tight transition-all active:scale-[0.98] ${
+                  className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl border text-sm font-semibold tracking-tight transition-all active:scale-[0.98] ${
                     category === 'michelado'
                       ? 'bg-[#00D1FF]/12 border-[#00D1FF] text-[#F5F5F7]'
                       : 'bg-[#0A0A0D] border-[#222227] text-[#86868B] hover:text-[#F5F5F7] hover:border-[#32323A]'
@@ -598,17 +695,126 @@ export function RateGraniModal({
               </div>
             </div>
 
-            {/* PASO 2: 5 Tactile Star Ratings */}
-            <div className="rounded-2xl bg-[#0A0A0D] border border-[#222227] divide-y divide-[#1A1A20]">
-              {CRITERIA_LIST.map((item) => (
-                <TactileStarRow
-                  key={item.key}
-                  label={item.label}
-                  value={metrics[item.key]}
-                  accentColor={starAccent}
-                  onChange={(val) => handleMetricChange(item.key, val)}
-                />
-              ))}
+            {/* PASO 1B: ¿Qué tipo probaste? (Sin azúcar / Sin alcohol / Con alcohol) */}
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-[#86868B]">
+                ¿Qué tipo probaste?
+              </span>
+
+              <div className="grid grid-cols-3 gap-2">
+                {DRINK_TYPE_OPTIONS.map((opt) => {
+                  const active = drinkType === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => handleDrinkTypeSelect(opt.value)}
+                      className={`py-2.5 px-2 rounded-xl border text-xs font-semibold tracking-tight transition-all active:scale-[0.98] ${
+                        active
+                          ? 'bg-[#F5F5F7] border-[#F5F5F7] text-[#050507]'
+                          : 'bg-[#0A0A0D] border-[#222227] text-[#86868B] hover:text-[#F5F5F7] hover:border-[#32323A]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* PASO 2: Calificación + Paleta de Color debajo de Calidad de Sabor */}
+            <div className="rounded-2xl bg-[#0A0A0D] border border-[#222227] divide-y divide-[#1A1A20] overflow-hidden">
+              {CRITERIA_LIST.map((item) => {
+                const isLiquorRow = item.key === 'licor';
+                return (
+                  <React.Fragment key={item.key}>
+                    <TactileStarRow
+                      label={item.label}
+                      value={metrics[item.key]}
+                      accentColor={starAccent}
+                      disabled={isLiquorRow && isNonAlcoholic}
+                      disabledHint={
+                        isLiquorRow && isNonAlcoholic
+                          ? 'No aplica para bebidas sin alcohol'
+                          : undefined
+                      }
+                      onChange={(val) => handleMetricChange(item.key, val)}
+                    />
+
+                    {/* Color Palette Banner directly below "Calidad de Sabor" */}
+                    {item.key === 'sabor' && (
+                      <div className="px-3.5 py-3 bg-[#0D0D12]">
+                        <div className="flex items-center justify-between gap-2 mb-2.5">
+                          <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#F5F5F7]">
+                            <Palette
+                              className="w-3.5 h-3.5 text-[#00D1FF]"
+                              strokeWidth={1.7}
+                            />
+                            <span>Sabor · Color de tu granizado</span>
+                          </span>
+                          <span className="text-[11px] font-medium text-[#86868B] truncate">
+                            {selectedSwatch
+                              ? selectedSwatch.name
+                              : 'Elige un color'}
+                          </span>
+                        </div>
+
+                        <div
+                          role="radiogroup"
+                          aria-label="Color de tu granizado"
+                          className="grid grid-cols-5 gap-2.5"
+                        >
+                          {GRANI_FLAVOR_PALETTE.map((swatch) => {
+                            const isSelected = flavorColor === swatch.id;
+                            const isLight = swatch.id === 'blanco_coco' || swatch.id === 'amarillo_maracuya' || swatch.id === 'verde_mango';
+                            return (
+                              <button
+                                key={swatch.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={isSelected}
+                                title={swatch.name}
+                                onClick={() => {
+                                  setFlavorColor(swatch.id);
+                                  setErrorMessage(null);
+                                }}
+                                className={`group flex flex-col items-center gap-1 p-1.5 rounded-xl border transition-all active:scale-95 ${
+                                  isSelected
+                                    ? 'bg-[#171720] border-[#F5F5F7]/70'
+                                    : 'bg-[#09090D] border-[#1D1D24] hover:border-[#32323D]'
+                                }`}
+                              >
+                                <span
+                                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform ${
+                                    isSelected
+                                      ? 'scale-105 ring-2 ring-[#F5F5F7] ring-offset-2 ring-offset-[#171720]'
+                                      : 'group-hover:scale-105'
+                                  }`}
+                                  style={{
+                                    background: `linear-gradient(155deg, ${swatch.topHex} 0%, ${swatch.midHex} 55%, ${swatch.bottomHex} 100%)`,
+                                  }}
+                                >
+                                  {isSelected && (
+                                    <Check
+                                      className={`w-3.5 h-3.5 ${
+                                        isLight ? 'text-[#050507]' : 'text-[#F5F5F7]'
+                                      }`}
+                                      strokeWidth={2.6}
+                                    />
+                                  )}
+                                </span>
+                                <span className="text-[10px] text-[#A8A8B0] truncate max-w-full leading-tight">
+                                  {swatch.shortLabel}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </div>
 
             {/* PASO 3: Subir tu foto real */}

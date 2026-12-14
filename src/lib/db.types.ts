@@ -5,11 +5,14 @@
  */
 export type ReviewCategory = 'DULCE' | 'MICHELADO';
 export type ReactionType = 'que_chimba' | 'esta_suave';
+export type DrinkType = 'sin_azucar' | 'sin_alcohol' | 'con_alcohol';
 
 export type ReviewRow = {
   id: string | number;
   spot_id: string;
   category: ReviewCategory;
+  drink_type: DrinkType | string | null;
+  flavor_color: string | null;
   presentacion: number;
   sabor: number;
   licor: number;
@@ -26,6 +29,8 @@ export type ReviewInsert = {
   id?: string | number;
   spot_id: string;
   category: ReviewCategory;
+  drink_type?: DrinkType | string | null;
+  flavor_color?: string | null;
   presentacion: number;
   sabor: number;
   licor: number;

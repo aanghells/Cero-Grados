@@ -11,6 +11,7 @@ import {
 } from '@/lib/spots-repository';
 import { CommunityReviewCard } from '@/components/community/CommunityReviewCard';
 import { RedCrownIcon } from '@/components/gamification/RankBadge';
+import { PublicProfileModal } from '@/components/modals/PublicProfileModal';
 
 type FeedFilter = 'ALL' | 'DULCE' | 'MICHELADO';
 
@@ -27,6 +28,11 @@ export default function ComunidadPage() {
   const [reviews, setReviews] = useState<CommunityReviewCardData[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(IS_BACKEND_CONFIGURED);
   const [filter, setFilter] = useState<FeedFilter>('ALL');
+
+  const [selectedAuthor, setSelectedAuthor] = useState<{
+    userId: string;
+    authorName: string;
+  } | null>(null);
 
   const loadFeed = useCallback(async () => {
     if (!IS_BACKEND_CONFIGURED) {
@@ -69,8 +75,8 @@ export default function ComunidadPage() {
               Comunidad Cero Grados
             </h1>
             <p className="mt-2.5 text-sm sm:text-base text-[#A8A8B0] max-w-xl">
-              Fotos reales recién tomadas en calle. Reacciona si ese grani se ve
-              una chimba o si quedó suave.
+              Fotos reales recién tomadas en calle. Toca cualquier catador para
+              ver su vaso y su historial de granis.
             </p>
           </div>
 
@@ -99,18 +105,18 @@ export default function ComunidadPage() {
           </div>
         </div>
 
-        {/* Top 3 "Dios del Hielo" Throne Strip */}
+        {/* Top 3 "Dios del Hielo" Throne Strip (no numeric threshold spoilers) */}
         <div className="mt-6 p-4 rounded-2xl bg-[#111114] border border-[#222227] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <RedCrownIcon className="w-5 h-5" />
             <div>
               <p className="text-xs font-semibold text-[#F5F5F7]">
-                Trono Dios del Hielo (Top 3 con 50+ reseñas)
+                Trono Dios del Hielo · Top 3 Oficial
               </p>
               <p className="text-[11px] text-[#86868B]">
                 {iceGodTopThree.length > 0
-                  ? 'Los 3 catadores con más votos reales llevan la corona roja en toda la página.'
-                  : 'Las 3 coronas rojas siguen libres. Supera las 50 reseñas reales para reclamar una.'}
+                  ? 'Los 3 catadores que alcanzaron el rango máximo llevan la corona roja en toda la página.'
+                  : 'Las 3 coronas rojas siguen libres esperando a quienes alcancen el rango secreto más alto.'}
               </p>
             </div>
           </div>
@@ -118,16 +124,20 @@ export default function ComunidadPage() {
           {iceGodTopThree.length > 0 && (
             <div className="flex items-center gap-2 flex-wrap">
               {iceGodTopThree.map((god) => (
-                <span
+                <button
                   key={god.userId}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#050507] border border-[#FF2E5B]/45 text-xs font-medium text-[#F5F5F7]"
+                  type="button"
+                  onClick={() =>
+                    setSelectedAuthor({
+                      userId: god.userId,
+                      authorName: god.authorName,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#050507] hover:border-[#FF2E5B] border border-[#FF2E5B]/45 text-xs font-medium text-[#F5F5F7] transition-colors"
                 >
                   <RedCrownIcon className="w-3.5 h-3.5" />
                   <span>{god.authorName}</span>
-                  <span className="font-mono text-[11px] text-[#FF6B8B]">
-                    ({god.totalReviews})
-                  </span>
-                </span>
+                </button>
               ))}
             </div>
           )}
@@ -191,6 +201,9 @@ export default function ComunidadPage() {
                 viewerUserId={user?.id ?? null}
                 onRequireLogin={openLoginModal}
                 onVoteSpot={(spotId) => openRateModal(spotId)}
+                onInspectAuthor={(authorId, authorName) =>
+                  setSelectedAuthor({ userId: authorId, authorName })
+                }
               />
             ))}
           </div>
@@ -214,6 +227,14 @@ export default function ComunidadPage() {
           </div>
         )}
       </div>
+
+      {/* Public User Profile Preview Modal */}
+      <PublicProfileModal
+        targetUserId={selectedAuthor?.userId ?? null}
+        initialAuthorName={selectedAuthor?.authorName}
+        onClose={() => setSelectedAuthor(null)}
+        onVoteSpot={(spotId) => openRateModal(spotId)}
+      />
     </main>
   );
 }

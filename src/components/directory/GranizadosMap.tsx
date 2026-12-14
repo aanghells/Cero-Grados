@@ -18,6 +18,95 @@ interface GranizadosMapProps {
   onRateSpot: (spotId: string) => void;
 }
 
+/**
+ * Precomputed 256-entry RGB Lookup Tables mapping grayscale luminance (0..255)
+ * directly to Cero Grados obsidian (#050507), #111114 blocks, and cold slate streets.
+ * Baked directly into HTML5 <canvas> tile bitmaps so Safari/Chrome on iOS & Android
+ * render 100% native dark pixels without any fragile CSS/SVG filters!
+ */
+const STOPS_R = [0.76, 0.52, 0.32, 0.18, 0.12, 0.082, 0.056, 0.02, 0.068];
+const STOPS_G = [0.78, 0.54, 0.35, 0.21, 0.15, 0.118, 0.066, 0.022, 0.078];
+const STOPS_B = [0.82, 0.59, 0.4, 0.26, 0.2, 0.168, 0.088, 0.029, 0.104];
+
+function buildChannelLut(stops: number[]): Uint8Array {
+  const lut = new Uint8Array(256);
+  const segments = stops.length - 1;
+  for (let i = 0; i < 256; i += 1) {
+    const t = (i / 255) * segments;
+    const idx = Math.min(segments - 1, Math.floor(t));
+    const frac = t - idx;
+    const val = stops[idx] + (stops[idx + 1] - stops[idx]) * frac;
+    lut[i] = Math.max(0, Math.min(255, Math.round(val * 255)));
+  }
+  return lut;
+}
+
+const LUT_R = buildChannelLut(STOPS_R);
+const LUT_G = buildChannelLut(STOPS_G);
+const LUT_B = buildChannelLut(STOPS_B);
+
+function createNativeObsidianTileLayer(): L.TileLayer {
+  const ObsidianLayer = L.TileLayer.extend({
+    createTile(
+      coords: L.Coords,
+      done: L.DoneCallback
+    ): HTMLElement {
+      const tileSize = this.getTileSize();
+      const canvas = document.createElement('canvas');
+      canvas.width = tileSize.x;
+      canvas.height = tileSize.y;
+      canvas.style.backgroundColor = '#050507';
+
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.decoding = 'async';
+
+      img.onload = () => {
+        try {
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, tileSize.x, tileSize.y);
+            const imageData = ctx.getImageData(0, 0, tileSize.x, tileSize.y);
+            const data = imageData.data;
+            for (let p = 0; p < data.length; p += 4) {
+              // Fast integer Rec.601 luminance (0..255)
+              const lum =
+                (77 * data[p] + 150 * data[p + 1] + 29 * data[p + 2]) >> 8;
+              data[p] = LUT_R[lum];
+              data[p + 1] = LUT_G[lum];
+              data[p + 2] = LUT_B[lum];
+            }
+            ctx.putImageData(imageData, 0, 0);
+          }
+          done(undefined, canvas);
+        } catch {
+          // Safe fallback if browser restricts getImageData
+          done(undefined, canvas);
+        }
+      };
+
+      img.onerror = (err) => {
+        done(
+          err instanceof Error ? err : new Error('Tile load failed'),
+          canvas
+        );
+      };
+
+      img.src = (this as unknown as L.TileLayer).getTileUrl(coords);
+      return canvas;
+    },
+  });
+
+  return new (ObsidianLayer as unknown as new (
+    urlTemplate: string,
+    options?: L.TileLayerOptions
+  ) => L.TileLayer)('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19,
+    crossOrigin: 'anonymous',
+  });
+}
+
 function createSpotPinIcon(
   spot: RankedGraniLocation,
   isSelected: boolean
@@ -120,10 +209,8 @@ export default function GranizadosMap({
 
     L.control.zoom({ position: 'topright' }).addTo(map);
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19,
-    }).addTo(map);
+    // Native Canvas dark pixel tile layer (identical on iOS Safari, Android Chrome & Desktop)
+    createNativeObsidianTileLayer().addTo(map);
 
     const markersGroup = L.layerGroup().addTo(map);
 
@@ -189,34 +276,6 @@ export default function GranizadosMap({
 
   return (
     <div className="relative w-full h-[540px] sm:h-[640px] rounded-3xl overflow-hidden bg-[#050507] border border-[#222227]">
-      {/* Precision SVG Color-Grading Filter mapping OSM directly to Cero Grados #050507 obsidian & cold slate */}
-      <svg
-        width="0"
-        height="0"
-        aria-hidden="true"
-        className="absolute pointer-events-none"
-      >
-        <defs>
-          <filter id="cero-obsidian-map" colorInterpolationFilters="sRGB">
-            <feColorMatrix type="saturate" values="0" />
-            <feComponentTransfer>
-              <feFuncR
-                type="table"
-                tableValues="0.76 0.52 0.32 0.18 0.12 0.082 0.056 0.020 0.068"
-              />
-              <feFuncG
-                type="table"
-                tableValues="0.78 0.54 0.35 0.21 0.15 0.118 0.066 0.022 0.078"
-              />
-              <feFuncB
-                type="table"
-                tableValues="0.82 0.59 0.40 0.26 0.20 0.168 0.088 0.029 0.104"
-              />
-            </feComponentTransfer>
-          </filter>
-        </defs>
-      </svg>
-
       {/* Map Legend Pill */}
       <div className="absolute top-4 left-4 z-[500] inline-flex items-center gap-3 px-3.5 py-2 rounded-full bg-[#111114]/92 backdrop-blur-md border border-[#222227] text-[11px] text-[#F5F5F7] pointer-events-none">
         {anyVotes && (
@@ -234,7 +293,7 @@ export default function GranizadosMap({
         </span>
       </div>
 
-      {/* Leaflet Canvas Target */}
+      {/* Leaflet Native Dark Canvas Target */}
       <div ref={containerRef} className="cero-leaflet-map w-full h-full z-0" />
 
       {/* Subtle Obsidian Inner Vignette */}
@@ -251,7 +310,6 @@ export default function GranizadosMap({
           className="absolute bottom-4 left-4 right-4 sm:left-4 sm:right-auto sm:w-[385px] z-[500] rounded-2xl bg-[#111114]/95 backdrop-blur-xl border border-[#222227] p-4 transition-all"
         >
           <div className="flex items-start gap-3.5">
-            {/* 4:5 Thumbnail */}
             <div className="relative w-20 aspect-[4/5] rounded-xl overflow-hidden bg-[#050507] border border-[#222227] shrink-0">
               <img
                 src={selectedSpot.resolvedImage}
@@ -276,7 +334,6 @@ export default function GranizadosMap({
               </span>
             </div>
 
-            {/* Spot Info */}
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -305,7 +362,6 @@ export default function GranizadosMap({
                 {selectedSpot.recommendedFlavor}
               </p>
 
-              {/* Score, Votes & Verified Badge */}
               <div className="mt-2.5 flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#050507] border border-[#222227] text-xs font-mono font-semibold text-[#F5F5F7]">
                   <Star
@@ -330,7 +386,7 @@ export default function GranizadosMap({
             </div>
           </div>
 
-          {/* Mini-card Actions: Cómo llegar + Calificar este Grani */}
+          {/* Mini-card Actions: Cómo llegar + VOTA YA! */}
           <div className="mt-3.5 pt-3 border-t border-[#222227] grid grid-cols-2 gap-2">
             <a
               href={selectedSpot.directionsUrl}

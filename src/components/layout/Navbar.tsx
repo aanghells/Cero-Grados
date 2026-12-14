@@ -16,6 +16,7 @@ interface NavbarProps {
   onOpenRateModal: (preselectedSpotId?: string) => void;
   onOpenLoginModal: () => void;
   currentUserRank: TasterRankInfo;
+  equippedColorId?: string | null;
   hideFloatingCta?: boolean;
 }
 
@@ -23,6 +24,7 @@ export function Navbar({
   onOpenRateModal,
   onOpenLoginModal,
   currentUserRank,
+  equippedColorId = null,
   hideFloatingCta = false,
 }: NavbarProps) {
   const { user, signOut } = useAuth();
@@ -107,6 +109,11 @@ export function Navbar({
                   <GraniAvatar
                     totalReviews={currentUserRank.totalReviews}
                     branch={currentUserRank.dominantBranch}
+                    colorId={
+                      equippedColorId ??
+                      currentUserRank.unlockedColorIds[0] ??
+                      null
+                    }
                     isIceGod={currentUserRank.isIceGod}
                     size="xs"
                   />
