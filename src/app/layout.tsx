@@ -8,9 +8,19 @@ export const metadata: Metadata = {
   description:
     'Votos reales con foto instantánea para encontrar los mejores granizados dulces y michelados de Medellín y el Valle de Aburrá.',
   icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon.ico',
-    apple: '/apple-touch-icon.png',
+    icon: [
+      { url: '/cero-grados-icon.ico', type: 'image/x-icon', sizes: 'any' },
+      { url: '/favicon-32x32.png', type: 'image/png', sizes: '32x32' },
+      { url: '/favicon-64x64.png', type: 'image/png', sizes: '64x64' },
+    ],
+    shortcut: [{ url: '/cero-grados-icon.ico', type: 'image/x-icon' }],
+    apple: [
+      {
+        url: '/apple-touch-icon-v2.png',
+        sizes: '180x180',
+        type: 'image/png',
+      },
+    ],
   },
 };
 
