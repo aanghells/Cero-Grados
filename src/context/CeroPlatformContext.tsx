@@ -194,7 +194,9 @@ function PlatformShellInner({ children }: { children: React.ReactNode }) {
         new Set(
           savedEquippedColorIds
             .map((id) => normalizeFlavorColorId(id))
-            .filter((id): id is string => Boolean(id) && unlocked.includes(id))
+            .filter(
+              (id): id is string => id !== null && unlocked.includes(id)
+            )
         )
       ).slice(0, maxAvatarColors);
 
